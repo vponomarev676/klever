@@ -1,0 +1,11 @@
+{
+    "version":  "0.2.0",
+    "notes":  "Календарь, аналоговые часы, вставка фото, ползунок в заметке, меню по правой кнопке и автообновления.",
+    "pub_date":  "2026-11-19T05:34:05Z",
+    "platforms":  {
+                      "windows-x86_64":  {
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVURU9wTlFMdWRRSjhKSXFoTzMvdFI1Y2NienVYdENJd1lxQmYyNU9DTXNOTmd2YnNvTHhWZ1VnUlJNcUhLL0RYZUxGOE1nUUQvRGh6c21sU0FYRkl4dzUwdnlsN3VKV2dvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1MDY2NDQ0CWZpbGU60JrQu9C10LLQtdGAXzAuMi4wX3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjIuMApiSFJncVU1VUk1VmQ1OG01bXp0cHVOdjRjVXV3aG1NTlhORHZVc05xWWlDSkJsZmY4YUNMMnJsa1A0UW9jdEpseUc4UC9DMW1JOHBzTk1wNCt0cEVEdz09Cg==",
+                                             "url":  "https://github.com/vponomarev676/klever/releases/download/v0.2.0/Klever_0.2.0_x64-setup.exe"
+                                         }
+                  }
+}
