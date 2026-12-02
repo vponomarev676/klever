@@ -1,0 +1,37 @@
+[package]
+name = "klever"
+version = "0.4.1"
+description = "Local Windows notes app"
+authors = ["Klever"]
+edition = "2021"
+
+[lib]
+name = "klever_lib"
+crate-type = ["cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+serde_json = "1" # нужен generate_context! для настроек плагинов в tauri.conf.json
+tauri-plugin-notification = "2"
+
+# Акриловый фон есть только в Windows
+[target.'cfg(target_os = "windows")'.dependencies]
+window-vibrancy = "0.8"
+
+# Автообновления и перезапуск — только на ПК (на Android обновления идут через APK/магазин)
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+# native-tls = встроенное шифрование Windows вместо rustls (меньше exe); zip нужен только macOS/Linux
+tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls"] }
+tauri-plugin-process = "2"
+
+# Минимальный размер итогового .exe
+[profile.release]
+opt-level = "s"     # оптимизация по размеру
+lto = true          # межмодульная оптимизация, выкидывает неиспользуемый код
+codegen-units = 1   # лучше оптимизация ценой времени сборки
+panic = "abort"     # без кода раскрутки стека
+strip = true        # убрать отладочные символы

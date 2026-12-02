@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Клевер — заметки</title>
+    <script>
+      // Платформа нужна стилям до первой отрисовки: на телефоне другая вёрстка и нет кнопок окна.
+      document.documentElement.dataset.platform = /Android|iPhone|iPad/i.test(navigator.userAgent) ? 'mobile' : 'desktop';
+    </script>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app-shell" aria-label="Клевер — заметки">
+      <div class="window-drag-region" data-tauri-drag-region aria-hidden="true"></div>
+      <div class="window-controls" aria-label="Управление окном">
+        <button id="minimizeWindow" title="Свернуть" aria-label="Свернуть">—</button>
+        <button id="maximizeWindow" title="Развернуть" aria-label="Развернуть">□</button>
+        <button id="closeWindow" class="close-window" title="Закрыть" aria-label="Закрыть">×</button>
+      </div>
+      <div class="drawer-backdrop" id="drawerBackdrop" aria-hidden="true"></div>
+      <aside class="sidebar" id="sidebar">
+        <div class="brand-row">
+          <div class="brand-mark" aria-hidden="true">✦</div>
+          <span class="brand-name">Клевер</span>
+          <button class="icon-button" id="settingsButton" title="Настройки" aria-label="Настройки">⚙</button>
+        </div>
+
+        <div class="view-tabs" role="tablist" aria-label="Раздел">
+          <button class="view-tab active" role="tab" aria-selected="true" data-view="notes" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h9l3.5 3.5v13a.5.5 0 0 1-.5.5H6a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5zM9 11h6M9 15h6"/></svg>Заметки
+          </button>
+          <button class="view-tab" role="tab" aria-selected="false" data-view="calendar" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4m8-4v4"/></svg>Календарь
+          </button>
+        </div>
+
+        <button class="new-note" id="newNoteButton"><span>＋</span> Новая заметка</button>
+
+        <label class="search-box">
+          <span aria-hidden="true">⌕</span>
+          <input id="searchInput" type="search" placeholder="Поиск по всем заметкам" />
+        </label>
+
+        <div class="sidebar-heading">
+          <span>ПАПКИ</span>
+          <button class="plain-button" id="newFolderButton" title="Создать папку">＋</button>
+        </div>
+        <nav class="folder-list" id="folderList" aria-label="Папки"></nav>
+
+        <div class="sidebar-heading notes-heading"><span>ЗАМЕТКИ</span></div>
+        <nav class="note-list" id="noteList" aria-label="Заметки"></nav>
+
+        <div class="clock" id="clock"></div>
+        <div class="sidebar-footer">Все данные хранятся на этом устройстве</div>
+      </aside>
+
+      <section class="workspace">
+        <header class="toolbar" data-tauri-drag-region>
+          <button class="menu-button" id="menuButton" type="button" aria-label="Меню" aria-controls="sidebar" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+          <div class="breadcrumb" id="breadcrumb"></div>
+          <div class="toolbar-actions">
+            <button class="toolbar-button" id="pinWindowButton" title="Закрепить поверх окон">⌖ <span>Поверх окон</span></button>
+          </div>
+        </header>
+
+        <div class="note-scroll" id="noteScroll">
+        <div class="folder-overview hidden" id="folderOverview"></div>
+        <div class="editor-wrap" id="editorWrap">
+          <div class="note-title-row">
+            <input id="noteTitle" class="note-title" placeholder="Без названия" aria-label="Заголовок заметки" />
+            <button class="delete-note-button" id="deleteNoteButton" title="Удалить заметку" aria-label="Удалить заметку">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M9 7l1-2h4l1 2m-9 0 1 13h10l1-13"/></svg>
+            </button>
+          </div>
+          <div class="format-bar" aria-label="Форматирование">
+            <button data-wrap="**" title="Жирный"><b>B</b></button>
+            <button data-wrap="_" title="Курсив"><i>I</i></button>
+            <button class="heading-button" data-prefix="# " title="Добавить заголовок">H <span>Заголовок</span></button>
+            <button data-prefix="- [ ] " title="Чек-лист">☐</button>
+            <button data-prefix="- " title="Список">☷</button>
+            <button data-prefix="> " title="Цитата">❝</button>
+            <button data-wrap="`" title="Код">&lt;/&gt;</button>
+            <button id="insertImageButton" class="image-button" type="button" title="Вставить фото (или Ctrl+V, или перетащите файл)" aria-label="Вставить фото"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.7"/><path d="m4.5 17 4.5-4.5 3.5 3.5 2.5-2.5 4.5 4.5"/></svg></button>
+            <input id="imageInput" type="file" accept="image/*" multiple hidden />
+            <span class="format-spacer"></span>
+            <span class="editing-hint">Изменения сохраняются автоматически</span>
+          </div>
+          <article id="editor" class="editor" contenteditable="true" data-placeholder="Начните писать…" aria-label="Текст заметки"></article>
+        </div>
+        </div>
+        <div class="note-slider hidden" id="noteSlider" aria-hidden="true"></div>
+        <div class="calendar-view" id="calendarView" role="tabpanel" aria-label="Календарь"></div>
+        <div class="save-indicator" id="saveIndicator">Сохранено</div>
+      </section>
+    </main>
+
+    <dialog id="settingsDialog">
+      <form method="dialog" class="dialog-card glass-dialog">
+        <div class="dialog-title-row"><h2>Настройки</h2><button class="icon-button" value="cancel">×</button></div>
+        <label class="setting-label">Тема
+          <select id="themeSelect"><option value="system">Как в системе</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select>
+        </label>
+        <div class="update-settings">
+          <div class="update-row">
+            <div>
+              <strong>Обновления</strong>
+              <small id="appVersionText">Версия —</small>
+            </div>
+            <button type="button" class="toolbar-button" id="checkUpdatesButton">Проверить обновления</button>
+          </div>
+          <label class="check-row"><input type="checkbox" id="autoUpdateInput" checked /> Проверять автоматически раз в день</label>
+        </div>
+        <div class="update-settings">
+          <div class="update-row">
+            <div>
+              <strong>Нашли ошибку?</strong>
+              <small>Опишите, что случилось, — отчёт уйдёт разработчику</small>
+            </div>
+            <button type="button" class="toolbar-button" id="reportBugButton">Отправить ошибку</button>
+          </div>
+        </div>
+        <menu><button value="cancel" class="secondary">Отмена</button><button value="default" id="saveSettingsButton">Сохранить</button></menu>
+      </form>
+    </dialog>
+    <dialog id="folderDialog">
+      <form id="folderForm" class="dialog-card glass-dialog folder-dialog">
+        <div class="dialog-title-row">
+          <div>
+            <span class="dialog-kicker">ОРГАНИЗАЦИЯ</span>
+            <h2 id="folderDialogTitle">Новая папка</h2>
+          </div>
+          <button class="icon-button" type="button" id="cancelFolderButton" aria-label="Закрыть">×</button>
+        </div>
+        <p class="dialog-description" id="folderDialogText">Соберите связанные заметки в одном месте.</p>
+        <label class="setting-label">Название папки
+          <input id="folderNameInput" maxlength="60" autocomplete="off" placeholder="Например, Учёба" />
+        </label>
+        <p id="folderNameError" class="field-error hidden">Введите название папки.</p>
+        <menu><button type="button" id="cancelFolderButtonSecondary" class="secondary">Отмена</button><button type="submit" id="folderSubmitButton">Создать папку</button></menu>
+      </form>
+    </dialog>
+    <dialog id="taskDueDialog">
+      <form id="taskDueForm" class="dialog-card glass-dialog">
+        <div class="dialog-title-row">
+          <div>
+            <span class="dialog-kicker">СРОК ЗАДАЧИ</span>
+            <h2>Дата и время</h2>
+          </div>
+          <button class="icon-button" type="button" id="cancelTaskDueButton" aria-label="Закрыть">×</button>
+        </div>
+        <p class="dialog-description">Когда нужно выполнить задачу <strong id="taskDueName"></strong>?</p>
+        <div class="due-fields">
+          <label class="setting-label">Дата<input id="taskDueDate" type="date" required /></label>
+          <label class="setting-label">Время<input id="taskDueTime" type="time" /></label>
+        </div>
+        <menu><button type="button" id="clearTaskDueButton" class="secondary danger-text">Убрать срок</button><span class="format-spacer"></span><button type="button" id="cancelTaskDueButtonSecondary" class="secondary">Отмена</button><button type="submit">Сохранить</button></menu>
+      </form>
+    </dialog>
+    <dialog id="updateDialog">
+      <div class="dialog-card glass-dialog update-dialog" role="alertdialog" aria-labelledby="updateTitle">
+        <div class="dialog-title-row">
+          <div>
+            <span class="dialog-kicker" id="updateKicker">ОБНОВЛЕНИЕ</span>
+            <h2 id="updateTitle">Доступна новая версия</h2>
+          </div>
+          <button class="icon-button" type="button" id="updateCloseButton" aria-label="Закрыть">×</button>
+        </div>
+        <p class="dialog-description" id="updateSubtitle"></p>
+        <div class="update-notes" id="updateNotes"></div>
+        <div class="update-progress hidden" id="updateProgress">
+          <div class="update-bar"><span id="updateBar"></span></div>
+          <small id="updateProgressText">Подготовка…</small>
+        </div>
+        <menu id="updateActions">
+          <button type="button" class="secondary" id="updateSkipButton">Пропустить версию</button>
+          <span class="format-spacer"></span>
+          <button type="button" class="secondary" id="updateLaterButton">Позже</button>
+          <button type="button" id="updateNowButton">Обновить сейчас</button>
+        </menu>
+      </div>
+    </dialog>
+    <dialog id="bugDialog">
+      <div class="dialog-card glass-dialog bug-dialog">
+        <div class="dialog-title-row">
+          <div>
+            <span class="dialog-kicker danger-kicker">СООБЩИТЬ ОБ ОШИБКЕ</span>
+            <h2>Что пошло не так?</h2>
+          </div>
+          <button class="icon-button" type="button" id="bugCloseButton" aria-label="Закрыть">×</button>
+        </div>
+        <p class="dialog-description">Опишите, что вы делали и что произошло. К отчёту добавятся версия программы и сведения о системе — тексты заметок не отправляются.</p>
+        <label class="setting-label">Описание
+          <textarea id="bugText" rows="5" maxlength="3000" placeholder="Например: нажал «Вставить фото», окно выбора не открылось"></textarea>
+        </label>
+        <p id="bugError" class="field-error hidden">Опишите ошибку хотя бы парой слов.</p>
+        <small class="bug-hint" id="bugErrorsCount"></small>
+        <p class="bug-status" id="bugStatus" aria-live="polite"></p>
+        <menu><button type="button" class="secondary" id="bugCopyButton">Скопировать отчёт</button><span class="format-spacer"></span><button type="button" class="secondary" id="bugCancelButton">Отмена</button><button type="button" id="bugSendButton">Отправить</button></menu>
+      </div>
+    </dialog>
+    <dialog id="imageViewer" class="image-viewer" aria-label="Просмотр фото"><img id="imageViewerImg" alt="" /></dialog>
+    <dialog id="confirmDialog">
+      <div class="dialog-card glass-dialog" role="alertdialog" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+        <div class="dialog-title-row">
+          <div>
+            <span class="dialog-kicker" data-confirm-kicker></span>
+            <h2 id="confirmTitle" data-confirm-title></h2>
+          </div>
+          <button class="icon-button" type="button" data-confirm-close aria-label="Закрыть">×</button>
+        </div>
+        <p class="dialog-description" id="confirmText" data-confirm-text></p>
+        <menu><button type="button" class="secondary" data-confirm-cancel>Отмена</button><button type="button" data-confirm-ok>OK</button></menu>
+      </div>
+    </dialog>
+    <script type="module" src="app.js"></script>
+    <script type="module" src="native.js"></script>
+  </body>
+</html>

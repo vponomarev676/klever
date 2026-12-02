@@ -1,0 +1,28 @@
+# Зависимости и сборка
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# Готовые установщики и APK — они живут в GitHub Releases, не в коде
+release/
+*.apk
+*.idsig
+*.exe
+*.msi
+
+# Ключи подписи и секреты — никогда не коммитить
+*.key
+*.keystore
+*.jks
+*.pem
+.env
+.env.*
+key.properties
+keystore.properties
+
+# Локальное
+.claude/settings.local.json
+.DS_Store
+Thumbs.db
+*.log
