@@ -23,7 +23,9 @@
         "shadow": true
       }
     ],
-    "security": { "csp": null }
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost data: blob: https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'"
+    }
   },
   "bundle": {
     "active": true,

@@ -3,6 +3,7 @@
 // по адресу и коду. Обе стороны в итоге получают одинаковый набор заметок:
 // из двух версий одной заметки побеждает более свежая, удаления передаются «метками удаления».
 import { listImageIds, getImageData, putImageData } from './images.js';
+import { sanitizeData, validId, validImageData } from './sanitize.js';
 
 const isTauri = '__TAURI_INTERNALS__' in window;
 let tauri = null;
@@ -51,7 +52,8 @@ const imageIdsIn = data => {
   for (const note of data.notes) for (const m of (note.content || '').matchAll(/data-img-id="([^"]+)"/g)) ids.add(m[1]);
   return ids;
 };
-const newPin = () => String(Math.floor(100000 + Math.random() * 900000));
+// Код берём из криптографического генератора: Math.random предсказуем.
+const newPin = () => String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
 const when = ts => {
   if (!ts) return '';
   const d = new Date(ts), today = new Date();
@@ -82,6 +84,13 @@ export function initSync({ mobile, settings, getData, applyData, refreshImages, 
 // отвечает на неё, и телефон забирает изменения — без ожидания и опросов.
 const ONLINE_MS = 45000; // телефон «на связи», если обращался за последние 45 секунд
 const WAIT_MS = 25000;   // сколько держим «открытую линию»
+// Защита от подбора кода. Шестизначный код — это миллион вариантов; без ограничений его можно перебрать
+// за минуты. С ограничениями — не больше ~90 попыток в час со всей сети.
+const IP_FAILS = 5;            // столько неверных кодов подряд с одного адреса —
+const IP_LOCK_MS = 2 * 60000;  // …и этот адрес ждёт 2 минуты
+const ALL_FAILS = 30;          // столько неверных кодов со всех адресов
+const ALL_WINDOW_MS = 10 * 60000; // …за 10 минут —
+const ALL_LOCK_MS = 10 * 60000;   // …и приём останавливается на 10 минут для всех
 
 function initServer(box, { settings, getData, applyData, refreshImages, save }) {
   settings.lanSync ??= { enabled: false, pin: newPin(), last: 0 };
@@ -115,6 +124,25 @@ function initServer(box, { settings, getData, applyData, refreshImages, save }) 
   chip.onclick = () => document.querySelector('#settingsButton')?.click();
   document.querySelector('#pinWindowButton')?.before(chip);
 
+  // ---- защита от подбора кода (см. константы выше) ----
+  const guard = { ips: new Map(), recent: [], until: 0 }; // ips: адрес → { fails, until }
+  const lockLeft = (ip, now) => Math.max(guard.until, guard.ips.get(ip)?.until || 0) - now;
+  function wrongPin(ip, now) {
+    const entry = guard.ips.get(ip) || { fails: 0, until: 0 };
+    if (++entry.fails >= IP_FAILS) { entry.fails = 0; entry.until = now + IP_LOCK_MS; }
+    guard.ips.set(ip, entry);
+    if (guard.ips.size > 500) for (const [key, value] of guard.ips) if (value.until < now && !value.fails) guard.ips.delete(key);
+    guard.recent = guard.recent.filter(at => now - at < ALL_WINDOW_MS);
+    guard.recent.push(now);
+    if (guard.recent.length >= ALL_FAILS) {
+      guard.recent = [];
+      guard.until = now + ALL_LOCK_MS;
+      draw();
+      setTimeout(draw, ALL_LOCK_MS + 500); // убрать предупреждение, когда приём возобновится
+    }
+  }
+  const lockedReply = left => ({ error: `Слишком много неверных кодов. Повторите через ${left > 90000 ? `${Math.ceil(left / 60000)} мин` : `${Math.ceil(left / 1000)} с`}.`, code: 'locked' });
+
   const devices = () => Object.entries(cfg.devices).map(([id, d]) => ({ id, ...d, online: Date.now() - (seen.get(id) || 0) < ONLINE_MS }));
 
   function paintChip() {
@@ -133,6 +161,7 @@ function initServer(box, { settings, getData, applyData, refreshImages, save }) 
         <label class="switch"><input type="checkbox" id="lanSyncToggle" ${cfg.enabled ? 'checked' : ''}><span></span></label>
       </div>
       ${error ? `<p class="sync-error">${esc(error)}</p>` : ''}
+      ${cfg.enabled && guard.until > Date.now() ? `<p class="sync-error">Кто-то много раз ввёл неверный код. Приём остановлен до ${new Date(guard.until).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}. Если это не вы — нажмите «Новый код» или выключите синхронизацию.</p>` : ''}
       ${cfg.enabled && info ? `
         <div class="sync-pair">
           <div><span>Адрес</span><b>${esc(info.ip ? (info.port && info.port !== 47821 ? `${info.ip}:${info.port}` : info.ip) : 'не найден')}</b></div>
@@ -164,17 +193,27 @@ function initServer(box, { settings, getData, applyData, refreshImages, save }) 
   }
 
   function touchDevice(device) {
-    if (!device?.id) return;
+    if (!validId(device?.id)) return;
     const known = cfg.devices[device.id];
     seen.set(device.id, Date.now());
     if (!known || (device.name && known.name !== device.name)) { cfg.devices[device.id] = { ...known, name: device.name || known?.name || 'Телефон' }; saveSettings(); draw(); }
     paintChip();
   }
 
-  async function handle(path, body) {
+  async function handle(path, body, ip = 'unknown') {
     let request = {};
+    const now = Date.now();
+    const left = lockLeft(ip, now);
+    if (left > 0) return lockedReply(left); // пока действует пауза, не проверяем даже верный код
     try { request = JSON.parse(body || '{}'); } catch { return { error: 'Непонятный запрос' }; }
-    if (String(request.pin || '') !== cfg.pin) return { error: 'Неверный код. Посмотрите код в настройках Клевера на компьютере.' };
+    if (!request || typeof request !== 'object') return { error: 'Непонятный запрос' };
+    if (String(request.pin || '') !== cfg.pin) {
+      wrongPin(ip, now);
+      return { error: 'Неверный код. Посмотрите код в настройках Клевера на компьютере.', code: 'pin' };
+    }
+    guard.ips.delete(ip);
+    // Имя и id телефона попадают в настройки и в список устройств — принимаем только аккуратные.
+    request.device = validId(request.device?.id) ? { id: request.device.id, name: String(request.device.name || '').slice(0, 60) } : null;
     const device = request.device?.id || null;
     touchDevice(request.device);
     if (path === '/hello') return { ok: true, version };
@@ -195,7 +234,7 @@ function initServer(box, { settings, getData, applyData, refreshImages, save }) 
     }
     if (path === '/sync') {
       window.dispatchEvent(new Event('klever:flush'));
-      const merged = mergeData(getData(), request.data || {});
+      const merged = mergeData(getData(), sanitizeData(request.data)); // данные из сети — только после очистки
       origin = device;
       try { applyData(merged); } finally { origin = null; }
       cfg.last = Date.now();
@@ -204,8 +243,11 @@ function initServer(box, { settings, getData, applyData, refreshImages, save }) 
       window.dispatchEvent(new CustomEvent('klever:synced', { detail: 'Синхронизировано с телефоном' }));
       return { ok: true, data: merged, images: await listImageIds(), version };
     }
-    if (path === '/image/get') return { ok: true, data: await getImageData(request.id) };
-    if (path === '/image/put') { await putImageData(request.id, request.data); refreshImages(); return { ok: true }; }
+    if (path === '/image/get') return { ok: true, data: validId(request.id) ? await getImageData(request.id) : null };
+    if (path === '/image/put') {
+      if (!validId(request.id) || !validImageData(request.data)) return { error: 'Это не фото' };
+      await putImageData(request.id, request.data); refreshImages(); return { ok: true };
+    }
     return { error: 'Неизвестный запрос' };
   }
 
@@ -215,7 +257,7 @@ function initServer(box, { settings, getData, applyData, refreshImages, save }) 
       const { invoke, listen } = await api();
       unlisten ??= await listen('lan-sync-request', async ({ payload }) => {
         let reply;
-        try { reply = await handle(payload.path, payload.body); } catch (e) { reply = { error: String(e?.message || e) }; }
+        try { reply = await handle(payload.path, payload.body, payload.ip || 'unknown'); } catch (e) { reply = { error: String(e?.message || e) }; }
         invoke('lan_sync_reply', { id: payload.id, body: JSON.stringify(reply) });
       });
       info = await invoke('lan_sync_start', {});
@@ -280,23 +322,30 @@ function initClient(box, { settings, getData, applyData, refreshImages, save }) 
   async function call(path, payload) {
     const { invoke } = await api();
     const reply = JSON.parse(await invoke('lan_request', { address: cfg.address, path, body: JSON.stringify({ pin: cfg.pin, device, ...payload }) }));
-    if (reply.error) throw new Error(reply.error);
+    if (reply.error) throw Object.assign(new Error(reply.error), { code: reply.code });
     return reply;
   }
+  // Компьютер ответил «неверный код»: пока код или адрес не поменяли, сами больше не стучимся —
+  // иначе телефон со старым кодом доведёт компьютер до паузы «слишком много неверных кодов».
+  let rejected = null;
+  const isRejected = () => rejected === `${cfg.address}|${cfg.pin}`;
 
   async function run(silent) {
     if (!cfg.address || !cfg.pin) { if (!silent) setStatus('Введите адрес и код с компьютера', true); return; }
+    if (silent && isRejected()) return;
     if (busy) { again = true; return; } // идёт синхронизация — повторим сразу после неё
     busy = true; again = false; setStatus(silent ? status : 'Подключаемся…');
     try {
       if (!silent) { await call('/hello', {}); setStatus('Обмениваемся заметками…'); }
       quiet(() => window.dispatchEvent(new Event('klever:flush')));
       const reply = await call('/sync', { data: getData() });
+      rejected = null;
+      const remoteData = sanitizeData(reply.data); // данные из сети — только после очистки
       // Пока шёл ответ, на телефоне могли что-то дописать — объединяем ещё раз, свежие правки не теряются.
-      quiet(() => applyData(mergeData(getData(), reply.data)));
+      quiet(() => applyData(mergeData(getData(), remoteData)));
       if (reply.version) version = reply.version;
       // Фото: скачиваем недостающие на телефон и отправляем недостающие на компьютер.
-      const needed = imageIdsIn(reply.data);
+      const needed = imageIdsIn(remoteData);
       const local = new Set(await listImageIds());
       const remote = new Set(reply.images || []);
       const down = [...needed].filter(id => !local.has(id) && remote.has(id));
@@ -305,7 +354,7 @@ function initClient(box, { settings, getData, applyData, refreshImages, save }) 
       for (const id of down) {
         setStatus(`Фото: ${++done} из ${down.length + up.length}`);
         const { data } = await call('/image/get', { id });
-        if (data) await putImageData(id, data);
+        if (validImageData(data)) await putImageData(id, data);
       }
       for (const id of up) {
         setStatus(`Фото: ${++done} из ${down.length + up.length}`);
@@ -318,6 +367,8 @@ function initClient(box, { settings, getData, applyData, refreshImages, save }) 
       window.dispatchEvent(new CustomEvent('klever:synced', { detail: 'Сохранено и синхронизировано' }));
     } catch (e) {
       busy = false; lastFail = Date.now(); again = false;
+      // code есть у новых версий Клевера на ПК; у старых узнаём отказ по тексту.
+      if (e?.code === 'pin' || (!e?.code && /^Неверный код/.test(e?.message || ''))) rejected = `${cfg.address}|${cfg.pin}`;
       setStatus(String(e?.message || e), true);
     }
     if (again) run(true);
@@ -341,11 +392,11 @@ function initClient(box, { settings, getData, applyData, refreshImages, save }) 
     watching = true;
     try {
       while (document.visibilityState === 'visible' && cfg.address && cfg.pin) {
-        if (Date.now() - lastFail < 30000) { await sleep(5000); continue; }
+        if (isRejected() || Date.now() - lastFail < 30000) { await sleep(5000); continue; }
         try {
           const reply = await call('/wait', { since: version });
           if (reply.changed) { await run(true); while (busy) await sleep(300); }
-        } catch { lastFail = Date.now(); await sleep(5000); }
+        } catch (e) { if (e?.code === 'pin') rejected = `${cfg.address}|${cfg.pin}`; lastFail = Date.now(); await sleep(5000); }
       }
     } finally { watching = false; }
   }

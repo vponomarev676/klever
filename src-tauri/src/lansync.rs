@@ -83,13 +83,15 @@ fn write_response(stream: &mut TcpStream, status: &str, body: &str) {
 fn handle_connection<R: Runtime>(app: AppHandle<R>, mut stream: TcpStream, next_id: u64, pending: Arc<Mutex<HashMap<u64, mpsc::Sender<String>>>>) {
     let _ = stream.set_nonblocking(false);
     let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
+    // Адрес отправителя нужен интерфейсу, чтобы ограничивать подбор кода (см. sync.js).
+    let ip = stream.peer_addr().map(|addr| addr.ip().to_string()).unwrap_or_default();
     let (path, body) = match read_request(&mut stream) {
         Ok(request) => request,
         Err(error) => return write_response(&mut stream, "400 Bad Request", &json!({ "error": error }).to_string()),
     };
     let (tx, rx) = mpsc::channel();
     pending.lock().unwrap().insert(next_id, tx);
-    let _ = app.emit("lan-sync-request", json!({ "id": next_id, "path": path, "body": body }));
+    let _ = app.emit("lan-sync-request", json!({ "id": next_id, "path": path, "body": body, "ip": ip }));
     match rx.recv_timeout(Duration::from_secs(60)) {
         Ok(reply) => write_response(&mut stream, "200 OK", &reply),
         Err(_) => {
