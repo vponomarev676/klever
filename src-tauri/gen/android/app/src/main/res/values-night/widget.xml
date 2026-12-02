@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Виджет «Ближайшие задачи»: цвета тёмной темы. -->
+<resources>
+    <color name="widget_background">#F21E1E28</color>
+    <color name="widget_text">#FFEEEEF3</color>
+    <color name="widget_muted">#FFA2A2AD</color>
+    <color name="widget_accent">#FF9B8FF5</color>
+    <color name="widget_overdue">#FFE36773</color>
+</resources>

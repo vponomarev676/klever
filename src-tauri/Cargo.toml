@@ -1,6 +1,6 @@
 [package]
 name = "klever"
-version = "0.4.1"
+version = "0.4.2"
 description = "Local Windows notes app"
 authors = ["Klever"]
 edition = "2021"

@@ -11,6 +11,7 @@ import { createCalendar } from './calendar.js';
 import { createClock } from './clock.js';
 import { createExpenses } from './expenses.js';
 import { initReminders } from './reminders.js';
+import { initWidget } from './widget.js';
 const STORAGE_KEY = 'klever-notes-v1';
 const CALENDAR_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4m8-4v4"/></svg>';
 const PHOTO_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.7"/><path d="m4.5 17 4.5-4.5 3.5 3.5 2.5-2.5 4.5 4.5"/></svg>';
@@ -34,7 +35,60 @@ let saveTimer;
 const $ = (s) => document.querySelector(s);
 const els = { folderList: $('#folderList'), noteList: $('#noteList'), search: $('#searchInput'), title: $('#noteTitle'), editor: $('#editor'), breadcrumb: $('#breadcrumb'), indicator: $('#saveIndicator'), settings: $('#settingsDialog'), theme: $('#themeSelect'), pin: $('#pinWindowButton') };
 function taskHtml(label = 'Новая задача', done = false) { return `<div class="task ${done ? 'done' : ''}" data-task="true" contenteditable="false">${DRAG_HANDLE}<button class="task-check" data-task-toggle="true" type="button" title="Отметить как готовую">${done ? '✓' : ''}</button><span class="task-label" data-task-label="true" title="Нажмите, чтобы изменить">${escapeHtml(label)}</span>${MORE_BUTTON}<button class="task-due" data-task-due="" type="button" title="Добавить дату и время" aria-label="Добавить дату и время">${CALENDAR_ICON}</button>${PHOTO_BUTTON}<button class="task-delete" data-task-delete="true" type="button" title="Удалить задачу" aria-label="Удалить задачу">×</button></div>`; }
-function normalizeTasks(content) { const box = document.createElement('div'); box.innerHTML = content || ''; box.querySelectorAll('button.task').forEach(old => { const replacement = document.createElement('div'); replacement.innerHTML = taskHtml(old.textContent.trim() || 'Новая задача', old.classList.contains('done')); old.replaceWith(replacement.firstChild); }); box.querySelectorAll('[data-task]').forEach(task => { task.classList.remove('task-enter', 'check-pop'); const add = html => { const holder = document.createElement('div'); holder.innerHTML = html; task.insertBefore(holder.firstChild, task.querySelector('.task-delete')); }; if (!task.querySelector('[data-task-due]')) add(`<button class="task-due" data-task-due="" type="button" title="Добавить дату и время" aria-label="Добавить дату и время">${CALENDAR_ICON}</button>`); if (!task.querySelector('[data-task-photo]')) add(PHOTO_BUTTON); if (!task.querySelector('[data-task-drag]')) task.insertAdjacentHTML('afterbegin', DRAG_HANDLE); if (!task.querySelector('[data-task-more]')) task.querySelector('[data-task-label]')?.insertAdjacentHTML('afterend', MORE_BUTTON); syncTaskNote(task); }); return box.innerHTML; }
+function normalizeTasks(content) { const box = document.createElement('div'); box.innerHTML = content || ''; box.querySelectorAll('button.task').forEach(old => { const replacement = document.createElement('div'); replacement.innerHTML = taskHtml(old.textContent.trim() || 'Новая задача', old.classList.contains('done')); old.replaceWith(replacement.firstChild); }); repairTasks(box); box.querySelectorAll('[data-task]').forEach(task => { task.classList.remove('task-enter', 'check-pop'); syncTaskNote(task); }); return box.innerHTML; }
+// Починка задач. У исправной задачи кнопки идут в строгом порядке и без собственных стилей.
+// Задача ломается, например, при копировании и вставке: браузер записывает в буфер текущие стили каждой
+// кнопки, а кнопки удаления, срока и фото в этот момент скрыты (видны только при наведении) — после вставки
+// они оставались скрытыми навсегда. Такую задачу собираем заново, сохраняя название, отметку, срок,
+// дополнение и фото. Исправные задачи не трогаем, чтобы текст заметки не менялся зря.
+function taskHealthy(task) {
+  // Список — внутри функции: она вызывается при загрузке заметок, раньше, чем выполняются объявления ниже по файлу.
+  const TASK_PARTS = ['task-drag', 'task-check', 'task-label', 'task-more', 'task-due', 'task-photo', 'task-delete'];
+  if (task.hasAttribute('style')) return false;
+  const kids = [...task.children];
+  for (let i = 0; i < TASK_PARTS.length; i++) {
+    const kid = kids[i];
+    if (!kid || !(kid.classList.contains(TASK_PARTS[i]) || (TASK_PARTS[i] === 'task-label' && kid.classList.contains('task-edit')))) return false;
+  }
+  if (!kids.slice(TASK_PARTS.length).every(kid => kid.matches('.task-note,.task-note-edit,.task-photos'))) return false;
+  return !task.querySelector('[style]:not(.task-note-edit)'); // поле дополнения само задаёт себе высоту
+}
+function rebuildTask(old) {
+  const labelEl = old.querySelector('.task-label,[data-task-label],.task-edit');
+  let label = (labelEl?.value ?? labelEl?.textContent ?? '').trim();
+  if (!label) { const copy = old.cloneNode(true); copy.querySelectorAll('button,svg,.task-note,.task-note-edit,.task-photos').forEach(el => el.remove()); label = copy.textContent.trim(); }
+  const holder = document.createElement('div');
+  holder.innerHTML = taskHtml(label || 'Без названия', old.classList.contains('done'));
+  const task = holder.firstChild;
+  const due = old.querySelector('[data-task-due]')?.dataset.taskDue;
+  if (due) task.querySelector('[data-task-due]').dataset.taskDue = due;
+  const noteEl = old.querySelector('.task-note,.task-note-edit');
+  const noteText = (noteEl?.value ?? noteEl?.textContent ?? '').replace(/\s+$/, '');
+  if (noteText.trim()) {
+    const note = document.createElement('div'); note.className = 'task-note'; note.dataset.taskNote = 'true'; note.title = 'Нажмите, чтобы изменить'; note.textContent = noteText;
+    task.append(note);
+    if (old.classList.contains('note-open')) task.classList.add('note-open');
+  }
+  const photos = [...old.querySelectorAll('img[data-img-id]')];
+  if (photos.length) {
+    const box = document.createElement('div'); box.className = 'task-photos';
+    photos.forEach(img => { img.removeAttribute('style'); box.append(img); });
+    task.append(box);
+  }
+  old.replaceWith(task);
+  syncTaskNote(task);
+  return task;
+}
+/** Чинит все повреждённые задачи внутри root. Возвращает true, если что-то изменилось. */
+function repairTasks(root) {
+  let changed = false;
+  // Задача не может лежать внутри другой задачи — внутренние разбираем первыми.
+  for (const task of [...root.querySelectorAll('[data-task]')].reverse()) {
+    if (!task.isConnected && !root.contains(task)) continue;
+    if (!taskHealthy(task)) { rebuildTask(task); changed = true; }
+  }
+  return changed;
+}
 // Дополнение хранится в <div class="task-note"> внутри задачи; класс has-note подсвечивает стрелочку.
 function syncTaskNote(task) { if (!task.isConnected) task.querySelectorAll('.task-note-edit').forEach(area => area.remove()); const note = task.querySelector('.task-note'); const has = Boolean(note?.textContent.trim()); if (note && !has) note.remove(); task.classList.toggle('has-note', has); if (!has) task.classList.remove('note-open'); }
 function toggleTaskNote(task, open = !task.classList.contains('note-open')) { if (!task) return; if (!open) { task.classList.remove('note-open'); saveEditor(); return; } task.classList.add('note-open'); if (!task.querySelector('.task-note')) editTaskNote(task); else saveEditor(); }
@@ -230,6 +284,8 @@ const imageFiles=list=>[...(list||[])].filter(file=>file.type.startsWith('image/
 async function insertImages(files, range){ const n=currentNote(); if(!n||!files.length) return; els.indicator.textContent='Добавляем фото…'; let html=''; for(const file of files){ try{ html+=await storeImage(file); }catch(error){ alertDialog({kicker:'ФОТО',title:'Не удалось добавить фото',text:`Файл «${file.name||'из буфера'}» не получилось прочитать.\n${error?.message||error}`}); } } if(!html) { els.indicator.textContent='Сохранено'; return; } if(currentNote()!==n) return; els.editor.focus(); const sel=document.getSelection(); if(range){ sel.removeAllRanges(); sel.addRange(range); } else if(!els.editor.contains(sel.anchorNode)){ const end=document.createRange(); end.selectNodeContents(els.editor); end.collapse(false); sel.removeAllRanges(); sel.addRange(end); } document.execCommand('insertHTML',false,`${html}<p><br></p>`); saveEditor(); }
 els.editor.addEventListener('paste',e=>{ const files=imageFiles(e.clipboardData?.files); if(files.length){ e.preventDefault(); const sel=document.getSelection(); insertImages(files, sel.rangeCount?sel.getRangeAt(0).cloneRange():null); return; } // HTML с картинками в base64 переносим в базу после вставки
   setTimeout(async()=>{ if(await adoptInlineImages(els.editor)) saveEditor(); },0); });
+// Вставленные и перетащенные задачи чиним сразу (см. repairTasks), не дожидаясь следующего открытия заметки.
+els.editor.addEventListener('input',e=>{ if((e.inputType==='insertFromPaste'||e.inputType==='insertFromDrop')&&repairTasks(els.editor)){ refreshDueChips(); saveEditor(); } });
 els.editor.addEventListener('dragover',e=>{ if([...(e.dataTransfer?.items||[])].some(item=>item.kind==='file')) e.preventDefault(); });
 els.editor.addEventListener('drop',e=>{ const files=imageFiles(e.dataTransfer?.files); if(!files.length) return; e.preventDefault(); const dropTask=e.target.closest?.('[data-task]'); if(dropTask){ attachTaskPhotos(dropTask,files); return; } const pos=document.caretRangeFromPoint?.(e.clientX,e.clientY); insertImages(files,pos); });
 const imageInput=$('#imageInput');
@@ -347,6 +403,8 @@ initSync({ mobile:isMobile, settings:state.settings, mount:$('#reportBugButton')
   refreshImages:()=>{ if(currentNote()) hydrateImages(els.editor); } });
 // Напоминания о сроках задач (настройка — в окне «Настройки»)
 initReminders({ settings:state.settings, getNotes:()=>state.notes, save:persist, mount:$('#appVersionText').closest('.update-settings') });
+// Виджет «Ближайшие задачи» на главном экране телефона
+initWidget({ getNotes:()=>state.notes });
 // Расходы: зелёная карточка над часами
 var expensesUI=createExpenses({ mount:$('#clock'), getExpenses:()=>state.expenses, beforeOpen:()=>setDrawer(false),
   getBudget:()=>state.settings.expenseBudget||0, setBudget:value=>{ state.settings.expenseBudget=value; persist(); if(view==='calendar') calendar.render(); },

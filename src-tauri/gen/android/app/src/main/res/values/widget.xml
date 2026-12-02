@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Виджет «Ближайшие задачи»: цвета светлой темы и тексты. Тёмная тема — values-night/widget.xml. -->
+<resources>
+    <color name="widget_background">#F2FFFFFF</color>
+    <color name="widget_text">#FF222229</color>
+    <color name="widget_muted">#FF797985</color>
+    <color name="widget_accent">#FF6B5CE7</color>
+    <color name="widget_overdue">#FFC83F51</color>
+
+    <string name="widget_title">Ближайшие задачи</string>
+    <string name="widget_description">Незавершённые задачи со сроком из ваших заметок</string>
+    <string name="widget_empty">Задач со сроком нет.\nДобавьте срок задаче в Клевере.</string>
+    <string name="widget_untitled">Без названия</string>
+    <string name="widget_more">ещё %1$d</string>
+    <string name="widget_today">Сегодня</string>
+    <string name="widget_tomorrow">Завтра</string>
+    <string name="widget_yesterday">Вчера</string>
+</resources>
