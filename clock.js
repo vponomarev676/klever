@@ -6,7 +6,7 @@ function faceSvg(extra = '') {
   const ticks = Array.from({ length: 60 }, (_, i) => {
     const major = i % 5 === 0, quarter = i % 15 === 0;
     if (!major && !extra) return '';
-    return `<line class="clock-tick ${quarter ? 'major' : major ? '' : 'minor'}" x1="50" y1="${quarter ? 8 : major ? 9 : 9.5}" x2="50" y2="${quarter ? 16 : major ? 13 : 11.2}" transform="rotate(${i * 6} 50 50)"/>`;
+    return `<line class="clock-tick ${quarter ? 'major' : major ? '' : 'minor'}" x1="50" y1="${quarter ? 8 : major ? 9 : 11}" x2="50" y2="${quarter ? 16 : major ? 13 : 12.6}" transform="rotate(${i * 6} 50 50)"/>`;
   }).join('');
   return `
     <svg class="clock-face" viewBox="0 0 100 100" role="img" aria-label="Часы">
@@ -14,8 +14,8 @@ function faceSvg(extra = '') {
       ${ticks}
       ${extra}
       <g data-due-dots></g>
-      <line class="clock-hand hour" data-hand="hour" x1="50" y1="54" x2="50" y2="28"/>
-      <line class="clock-hand minute" data-hand="minute" x1="50" y1="56" x2="50" y2="17"/>
+      <line class="clock-hand hour" data-hand="hour" x1="50" y1="50" x2="50" y2="28"/>
+      <line class="clock-hand minute" data-hand="minute" x1="50" y1="50" x2="50" y2="17"/>
       <line class="clock-hand second" data-hand="second" x1="50" y1="60" x2="50" y2="14"/>
       <circle class="clock-pin" cx="50" cy="50" r="3"/>
     </svg>`;
@@ -63,7 +63,7 @@ export function createClock(root, { getTasks = () => [], openTask = () => {}, be
   dialog.className = 'glass-dialog big-clock-dialog';
   dialog.innerHTML = `
     <div class="big-clock">
-      <div class="big-clock-face">${faceSvg('<circle class="clock-ring" cx="50" cy="50" r="40.5"/>')}</div>
+      <div class="big-clock-face">${faceSvg('<circle class="clock-ring" cx="50" cy="50" r="40.5" pathLength="120" transform="rotate(-90 50 50)"/>')}</div>
       <div class="big-clock-time" data-big-time></div>
       <div class="big-clock-date" data-big-date></div>
       <div class="big-clock-list" data-big-list></div>

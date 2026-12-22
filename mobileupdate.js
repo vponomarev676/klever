@@ -49,7 +49,7 @@ export function initMobileUpdater() {
     // Первый запуск после обновления — «Что нового»
     if (prefs.waiting && !newer(prefs.waiting.version, version)) {
       savePrefs({ waiting: null });
-      if (prefs.waiting.version === version) confirmDialog({ kicker: 'ОБНОВЛЕНИЕ УСТАНОВЛЕНО', title: `Что нового в ${version}`, text: prefs.waiting.notes || 'Исправления и улучшения.', okText: 'Отлично', showCancel: false });
+      if (prefs.waiting.version === version) confirmDialog({ kicker: 'ОБНОВЛЕНИЕ УСТАНОВЛЕНО', title: `Что нового в ${version}`, text: prefs.waiting.notes || 'Исправления и улучшения.', okText: 'Понятно', showCancel: false });
     }
   }).catch(() => { versionText.textContent = 'Версия неизвестна'; });
 
@@ -94,7 +94,7 @@ export function initMobileUpdater() {
       const release = await latestRelease();
       if (!current) current = await getVersion();
       if (!release.apk || !newer(release.version, current)) {
-        if (manual) confirmDialog({ kicker: 'ОБНОВЛЕНИЯ', title: 'У вас последняя версия', text: release.apk || !newer(release.version, current) ? `Клевер ${current} — самая новая версия.` : `Версия ${release.version} уже вышла, но файл для телефона к ней ещё не загружен.`, okText: 'Понятно', showCancel: false });
+        if (manual) confirmDialog({ kicker: 'ОБНОВЛЕНИЯ', title: 'У вас последняя версия', text: release.apk || !newer(release.version, current) ? `Установлен Клевер ${current}.` : `Версия ${release.version} уже вышла, но файл для телефона к ней ещё не загружен.`, okText: 'Понятно', showCancel: false });
         return;
       }
       if (!manual && loadPrefs().skipped === release.version) return;

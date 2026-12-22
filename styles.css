@@ -307,6 +307,8 @@ body[data-view="calendar"] .note-scroll, body[data-view="calendar"] .note-slider
 :root[data-platform="mobile"] body.drawer-open .drawer-backdrop { opacity:1; pointer-events:auto; }
 :root[data-platform="mobile"] .note-list { flex:1 0 auto; overflow:visible; }
 :root[data-platform="mobile"] .folder-list { overflow:visible; }
+/* Меню на телефоне прокручивается целиком — его блоки не должны сжиматься (иначе обрезается карточка расходов) */
+:root[data-platform="mobile"] .sidebar > * { flex-shrink:0; }
 :root[data-platform="mobile"] .nav-item { min-height:44px; font-size:15px; }
 :root[data-platform="mobile"] .view-tab { padding:10px 6px; font-size:14px; }
 :root[data-platform="mobile"] .new-note { padding:13px; font-size:15px; }
@@ -319,6 +321,15 @@ body[data-view="calendar"] .note-scroll, body[data-view="calendar"] .note-slider
 :root[data-platform="mobile"] .note-scroll .editor-wrap { width:auto; margin:14px 12px calc(40px + var(--safe-bottom)); }
 :root[data-platform="mobile"] .note-title { font-size:26px; letter-spacing:-.5px; padding:6px 4px 12px; }
 :root[data-platform="mobile"] .delete-note-button { width:40px; height:40px; margin-bottom:10px; }
+/* Поделиться заметкой и добавить заметку из файла */
+.note-title-row { gap:10px; }
+.share-note-button { flex:0 0 auto; display:grid; place-items:center; width:42px; height:42px; margin-bottom:18px; border:1px solid var(--border); border-radius:12px; background:rgba(129,116,234,.13); color:var(--accent); opacity:.88; }
+.share-note-button svg,.import-note-button svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.share-note-button:hover { opacity:1; color:#fff; background:var(--accent); border-color:var(--accent); }
+.import-note-button { display:grid; place-items:center; padding:0; }
+.import-note-button svg { width:16px; height:16px; }
+.import-note-button:hover { color:var(--accent); }
+:root[data-platform="mobile"] .share-note-button { width:40px; height:40px; margin-bottom:10px; }
 :root[data-platform="mobile"] .format-bar { overflow-x:auto; scrollbar-width:none; gap:4px; padding:6px; flex-wrap:nowrap; }
 :root[data-platform="mobile"] .format-bar::-webkit-scrollbar { display:none; }
 :root[data-platform="mobile"] .format-bar button { flex:0 0 auto; width:40px; height:38px; font-size:16px; }
@@ -451,7 +462,7 @@ body.task-dragging, body.task-dragging * { cursor:grabbing !important; user-sele
 .big-clock-face { width:min(300px, 72vw); aspect-ratio:1; margin:4px 0 10px; }
 .big-clock-face .clock-face { width:100%; height:100%; }
 .big-clock-face .clock-tick.minor { stroke-width:.8; opacity:.45; }
-.big-clock-face .clock-ring { fill:none; stroke:var(--accent); stroke-width:.6; stroke-dasharray:1.2 2.2; opacity:.45; }
+.big-clock-face .clock-ring { fill:none; stroke:var(--accent); stroke-width:.6; stroke-dasharray:.4 .6; stroke-dashoffset:.2; opacity:.45; }
 .big-clock-face .clock-hand.hour { stroke-width:3.6; }
 .big-clock-face .clock-hand.minute { stroke-width:2.3; }
 .big-clock-face .clock-hand.second { stroke-width:1; }
@@ -732,3 +743,16 @@ body.task-dragging, body.task-dragging * { cursor:grabbing !important; user-sele
 /* Длинные списки: браузер не рисует то, что за краем экрана */
 .note-card, .expense-item, .agenda-item { content-visibility:auto; contain-intrinsic-size:auto 120px; }
 .expense-item, .agenda-item { contain-intrinsic-size:auto 52px; }
+
+/* ---- Панель форматирования: группы, единые иконки, живой статус сохранения ---- */
+.format-bar { gap:6px; padding:5px; }
+.format-group { display:flex; align-items:center; gap:2px; }
+.format-divider { width:1px; height:18px; margin:0 2px; background:currentColor; color:var(--muted); opacity:.22; flex:0 0 1px; }
+.format-bar button { display:inline-flex; align-items:center; justify-content:center; gap:6px; width:32px; height:32px; padding:0; border-radius:9px; color:var(--muted); transition:background .15s, color .15s; }
+.format-bar button svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:0 0 18px; }
+.format-bar button svg circle[r=".9"] { fill:currentColor; }
+.format-bar button:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+.format-bar .heading-button { width:auto; padding:0 10px 0 7px; font-size:13px; font-weight:500; }
+/* Подпись «Сохранено» в заметках не показываем — сохранение автоматическое */
+body:not([data-view="calendar"]) .save-indicator { visibility:hidden; }
+@media (max-width:760px) { .format-bar .heading-button span { display:none; } .format-bar .heading-button { width:32px; padding:0; } }

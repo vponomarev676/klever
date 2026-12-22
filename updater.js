@@ -56,7 +56,7 @@ export function initUpdater({ beforeInstall }) {
     const prefs = loadPrefs();
     if (prefs.installed?.version === version) {
       savePrefs({ installed: null });
-      confirmDialog({ kicker: 'ОБНОВЛЕНИЕ УСТАНОВЛЕНО', title: `Что нового в ${version}`, text: prefs.installed.notes || 'Исправления и улучшения.', okText: 'Отлично', showCancel: false });
+      confirmDialog({ kicker: 'ОБНОВЛЕНИЕ УСТАНОВЛЕНО', title: `Что нового в ${version}`, text: prefs.installed.notes || 'Исправления и улучшения.', okText: 'Понятно', showCancel: false });
     }
   }).catch(() => { versionText.textContent = 'Версия неизвестна'; });
 
@@ -70,7 +70,7 @@ export function initUpdater({ beforeInstall }) {
     try {
       const update = await check({ timeout: 15000 });
       if (!update) {
-        if (manual) confirmDialog({ kicker: 'ОБНОВЛЕНИЯ', title: 'У вас последняя версия', text: `Клевер ${currentVersion} — самая новая версия.`, okText: 'Понятно', showCancel: false });
+        if (manual) confirmDialog({ kicker: 'ОБНОВЛЕНИЯ', title: 'У вас последняя версия', text: `Установлен Клевер ${currentVersion}.`, okText: 'Понятно', showCancel: false });
         return;
       }
       if (!manual && loadPrefs().skipped === update.version) return;

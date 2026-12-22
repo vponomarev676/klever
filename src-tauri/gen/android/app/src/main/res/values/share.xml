@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- «Поделиться заметкой»: подпись Клевера в списке «Открыть с помощью» для файла заметки. -->
+<resources>
+    <string name="share_open_title">Добавить заметку в Клевер</string>
+</resources>
