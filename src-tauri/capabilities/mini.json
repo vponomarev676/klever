@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "mini-window",
+  "description": "Только для ПК: маленькое окно заметки. Без обновлений, уведомлений и открытия ссылок.",
+  "platforms": ["windows", "macOS", "linux"],
+  "windows": ["mini"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-destroy",
+    "core:window:allow-start-dragging"
+  ]
+}

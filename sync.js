@@ -2,6 +2,7 @@
 // ПК — «точка синхронизации» (маленький сервер в Rust, см. lansync.rs), телефон подключается к нему
 // по адресу и коду. Обе стороны в итоге получают одинаковый набор заметок:
 // из двух версий одной заметки побеждает более свежая, удаления передаются «метками удаления».
+import { icon } from './icons.js';
 import { listImageIds, getImageData, putImageData } from './images.js';
 import { sanitizeData, validId, validImageData } from './sanitize.js';
 
@@ -172,10 +173,10 @@ function initServer(box, { settings, getData, applyData, refreshImages, save }) 
           <div class="sync-device ${d.online ? 'online' : ''}">
             <span class="sync-dot"></span>
             <div><b>${esc(d.name || 'Телефон')}</b><small>${d.online ? 'На связи' : 'Не в сети'}${d.lastSync ? ` · синхронизация ${when(d.lastSync)}` : ''}</small></div>
-            <button type="button" class="icon-button sync-forget" data-forget="${esc(d.id)}" title="Убрать из списка">×</button>
+            <button type="button" class="icon-button sync-forget" data-forget="${esc(d.id)}" title="Убрать из списка">${icon('close', 16)}</button>
           </div>`).join('')}</div>` : ''}
         <div class="sync-actions">
-          <button type="button" class="toolbar-button" id="lanSyncNow">⇅ Синхронизировать сейчас</button>
+          <button type="button" class="toolbar-button" id="lanSyncNow">${icon('sync', 16)} Синхронизировать сейчас</button>
           ${flash ? `<small class="sync-flash">${esc(flash)}</small>` : ''}
         </div>
         <small class="sync-hint">На телефоне: Настройки → «Синхронизация по Wi-Fi» → введите адрес и код. Телефон и компьютер должны быть в одной Wi-Fi сети. Если Windows спросит про доступ к сети — нажмите «Разрешить». Правки с компьютера приходят на телефон сразу, пока Клевер открыт на обоих.</small>` : ''}`;
@@ -240,7 +241,6 @@ function initServer(box, { settings, getData, applyData, refreshImages, save }) 
       cfg.last = Date.now();
       if (device) cfg.devices[device] = { ...cfg.devices[device], name: request.device.name || cfg.devices[device]?.name || 'Телефон', lastSync: cfg.last };
       saveSettings(); draw();
-      window.dispatchEvent(new CustomEvent('klever:synced', { detail: 'Синхронизировано с телефоном' }));
       return { ok: true, data: merged, images: await listImageIds(), version };
     }
     if (path === '/image/get') return { ok: true, data: validId(request.id) ? await getImageData(request.id) : null };
@@ -309,7 +309,7 @@ function initClient(box, { settings, getData, applyData, refreshImages, save }) 
     small.classList.toggle('sync-error-text', isError);
     const button = box.querySelector('#lanSyncNow');
     button.disabled = busy;
-    button.textContent = busy ? 'Синхронизируем…' : '⇅ Синхронизировать';
+    button.innerHTML = busy ? 'Синхронизируем…' : `${icon('sync')} Синхронизировать`;
   }
   const setStatus = (text, error = false) => { status = text; isError = error; paint(); };
 
@@ -364,7 +364,6 @@ function initClient(box, { settings, getData, applyData, refreshImages, save }) 
       if (down.length) refreshImages();
       cfg.last = Date.now(); saveQuiet(); lastFail = 0;
       busy = false; setStatus(`Готово: ${when(cfg.last)}`);
-      window.dispatchEvent(new CustomEvent('klever:synced', { detail: 'Сохранено и синхронизировано' }));
     } catch (e) {
       busy = false; lastFail = Date.now(); again = false;
       // code есть у новых версий Клевера на ПК; у старых узнаём отказ по тексту.

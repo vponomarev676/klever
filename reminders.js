@@ -46,7 +46,7 @@ function collect(notes) {
 
 function text(task, lead) {
   const when = lead === 0 ? 'Срок — сейчас' : lead >= 1440 ? `Завтра в ${timeOf(task.date)}` : `Срок в ${timeOf(task.date)}`;
-  return { title: `⏰ ${task.label}`, body: `${when} · ${task.noteTitle}` };
+  return { title: task.label, body: `${when} · ${task.noteTitle}` };
 }
 
 /**

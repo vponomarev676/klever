@@ -1,12 +1,14 @@
 // Расходы: зелёная карточка над часами, окно «Расходы за день» и данные для календаря.
 // Каждая запись: { id, date:'YYYY-MM-DD', amount, title, category, createdAt, updatedAt }.
+import { icon } from './icons.js';
+
 export const CATEGORIES = [
-  { id: 'food', label: 'Еда', icon: '🍔' },
-  { id: 'transport', label: 'Транспорт', icon: '🚌' },
-  { id: 'shop', label: 'Покупки', icon: '🛍' },
-  { id: 'fun', label: 'Развлечения', icon: '🎮' },
-  { id: 'home', label: 'Дом', icon: '🏠' },
-  { id: 'other', label: 'Другое', icon: '💸' },
+  { id: 'food', label: 'Еда', icon: icon('food') },
+  { id: 'transport', label: 'Транспорт', icon: icon('transport') },
+  { id: 'shop', label: 'Покупки', icon: icon('shop') },
+  { id: 'fun', label: 'Развлечения', icon: icon('fun') },
+  { id: 'home', label: 'Дом', icon: icon('home') },
+  { id: 'other', label: 'Другое', icon: icon('other') },
 ];
 const categoryOf = id => CATEGORIES.find(c => c.id === id) || CATEGORIES.at(-1);
 
@@ -46,13 +48,13 @@ export function createExpenses({ mount, getExpenses, add, remove, beforeOpen = (
     const month = monthTotal(list, now.getFullYear(), now.getMonth());
     const budget = Number(getBudget()) || 0;
     card.innerHTML = `
-      <span class="expense-card-icon" aria-hidden="true">₴</span>
+      <span class="expense-card-icon" aria-hidden="true">${icon('wallet', 22)}</span>
       <span class="expense-card-text">
         <span class="expense-card-label">Расходы сегодня</span>
         <span class="expense-card-sum">${money(today)}</span>
         <span class="expense-card-month">${budget ? `${money(month)} из ${money(budget)}` : `За месяц: ${money(month)}`}</span>
       </span>
-      <span class="expense-card-add" aria-hidden="true">＋</span>
+      <span class="expense-card-add" aria-hidden="true">${icon('plus', 16)}</span>
       ${budget ? budgetBar(month, budget) : ''}`;
   }
   // Полоска бюджета: зелёная, ближе к лимиту — оранжевая, сверх — красная
@@ -67,12 +69,12 @@ export function createExpenses({ mount, getExpenses, add, remove, beforeOpen = (
   dialog.className = 'glass-dialog expense-dialog';
   dialog.innerHTML = `
     <div class="expense-head">
-      <button type="button" class="calendar-arrow" data-exp-prev aria-label="Предыдущий день">‹</button>
+      <button type="button" class="calendar-arrow" data-exp-prev aria-label="Предыдущий день">${icon('left')}</button>
       <div class="expense-head-text"><span class="dialog-kicker">РАСХОДЫ</span><h2 data-exp-title></h2></div>
-      <button type="button" class="calendar-arrow" data-exp-next aria-label="Следующий день">›</button>
-      <button type="button" class="icon-button" data-exp-close aria-label="Закрыть">×</button>
+      <button type="button" class="calendar-arrow" data-exp-next aria-label="Следующий день">${icon('right')}</button>
+      <button type="button" class="icon-button" data-exp-close aria-label="Закрыть">${icon('close')}</button>
     </div>
-    <button type="button" class="expense-stats-link" data-exp-stats>📊 Статистика и бюджет за месяц</button>
+    <button type="button" class="expense-stats-link" data-exp-stats>${icon('chart')} Статистика и бюджет за месяц</button>
     <div class="expense-total"><span>Итого за день</span><b data-exp-total></b></div>
     <div class="expense-list" data-exp-list></div>
     <form class="expense-form" data-exp-form>
@@ -104,7 +106,7 @@ export function createExpenses({ mount, getExpenses, add, remove, beforeOpen = (
           <span class="expense-item-icon" title="${esc(c.label)}">${c.icon}</span>
           <span class="expense-item-body"><span class="expense-item-title">${esc(e.title || c.label)}</span><span class="expense-item-meta">${esc(c.label)}${e.createdAt ? ` · ${new Date(e.createdAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}` : ''}</span></span>
           <b class="expense-item-sum">${money(Number(e.amount) || 0)}</b>
-          <button type="button" class="icon-button expense-item-delete" data-exp-delete="${esc(e.id)}" title="Удалить" aria-label="Удалить">×</button>
+          <button type="button" class="icon-button expense-item-delete" data-exp-delete="${esc(e.id)}" title="Удалить" aria-label="Удалить">${icon('close')}</button>
         </div>`; }).join('')
       : '<p class="expense-empty">В этот день расходов нет</p>';
   }
@@ -178,10 +180,10 @@ export function createExpenses({ mount, getExpenses, add, remove, beforeOpen = (
     const forecast = isCurrent && total > 0 ? perDay * daysInMonth : 0;
     stats.innerHTML = `
       <div class="expense-head">
-        <button type="button" class="calendar-arrow" data-st-prev aria-label="Предыдущий месяц">‹</button>
+        <button type="button" class="calendar-arrow" data-st-prev aria-label="Предыдущий месяц">${icon('left')}</button>
         <div class="expense-head-text"><span class="dialog-kicker">СТАТИСТИКА</span><h2>${MONTHS[m][0].toUpperCase() + MONTHS[m].slice(1)} ${y}</h2></div>
-        <button type="button" class="calendar-arrow" data-st-next aria-label="Следующий месяц">›</button>
-        <button type="button" class="icon-button" data-st-close aria-label="Закрыть">×</button>
+        <button type="button" class="calendar-arrow" data-st-next aria-label="Следующий месяц">${icon('right')}</button>
+        <button type="button" class="icon-button" data-st-close aria-label="Закрыть">${icon('close')}</button>
       </div>
       <div class="expense-total"><span>Потрачено за месяц</span><b>${money(total)}</b></div>
       <div class="stats-facts">
@@ -189,7 +191,7 @@ export function createExpenses({ mount, getExpenses, add, remove, beforeOpen = (
         ${forecast ? `<div><span>Прогноз на месяц</span><b>${money(Math.round(forecast))}</b></div>` : ''}
         <div><span>Прошлый месяц</span><b>${money(prev)}</b></div>
       </div>
-      ${compare ? `<p class="stats-compare ${total > prev ? 'up' : 'down'}">${total > prev ? '▲' : '▼'} ${compare}</p>` : ''}
+      ${compare ? `<p class="stats-compare ${total > prev ? 'up' : 'down'}">${icon(total > prev ? 'trendUp' : 'trendDown')} ${compare}</p>` : ''}
       <div class="stats-budget">
         <div class="stats-budget-row"><span>Бюджет на месяц</span>
           <span class="stats-budget-edit"><input data-st-budget inputmode="decimal" placeholder="не задан" value="${budget || ''}"><span>грн</span></span>

@@ -1,4 +1,5 @@
 // Вкладка «Календарь»: месячная сетка с задачами чек-листов, у которых задан срок, или с расходами.
+import { icon } from './icons.js';
 import { CATEGORIES } from './expenses.js';
 const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
 const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
@@ -56,8 +57,8 @@ export function createCalendar({ root, getNotes, openTask, getExpenses = () => [
         </div>
         <div class="calendar-nav">
           <button class="toolbar-button" type="button" data-cal-today>Сегодня</button>
-          <button class="calendar-arrow" type="button" data-cal-prev title="Предыдущий месяц" aria-label="Предыдущий месяц">‹</button>
-          <button class="calendar-arrow" type="button" data-cal-next title="Следующий месяц" aria-label="Следующий месяц">›</button>
+          <button class="calendar-arrow" type="button" data-cal-prev title="Предыдущий месяц" aria-label="Предыдущий месяц">${icon('left')}</button>
+          <button class="calendar-arrow" type="button" data-cal-next title="Следующий месяц" aria-label="Следующий месяц">${icon('right')}</button>
         </div>
       </div>
       <div class="calendar-weekdays">${WEEKDAYS.map(d => `<span>${d}</span>`).join('')}</div>
@@ -170,8 +171,8 @@ export function createCalendar({ root, getNotes, openTask, getExpenses = () => [
         <div class="agenda-expense-total"><span>Итого</span><b>${money(total)}</b></div>
         ${items.map(e => { const c = CATEGORIES.find(x => x.id === e.category) || CATEGORIES.at(-1); return `<div class="agenda-item expense"><span class="agenda-icon">${c.icon}</span><span class="agenda-body"><span class="agenda-label">${escapeHtml(e.title || c.label)}</span><span class="agenda-note">${escapeHtml(c.label)}</span></span><b class="agenda-amount">${money(Number(e.amount) || 0)}</b></div>`; }).join('')}`
       : '<p class="agenda-empty">В этот день расходов нет.</p>'}
-      <button type="button" class="agenda-add-expense" data-cal-add-expense>＋ ${items.length ? 'Изменить расходы дня' : 'Добавить расход'}</button>
-      <button type="button" class="expense-stats-link" data-cal-stats>📊 Статистика и бюджет за месяц</button>`;
+      <button type="button" class="agenda-add-expense" data-cal-add-expense>${icon('plus')} ${items.length ? 'Изменить расходы дня' : 'Добавить расход'}</button>
+      <button type="button" class="expense-stats-link" data-cal-stats>${icon('chart')} Статистика и бюджет за месяц</button>`;
     agendaEl.onclick = event => {
       if (event.target.closest('[data-cal-add-expense]')) openExpenses(isoKey(selected));
       if (event.target.closest('[data-cal-stats]')) openStats(month);

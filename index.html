@@ -8,6 +8,8 @@
     <script>
       // Платформа нужна стилям до первой отрисовки: на телефоне другая вёрстка и нет кнопок окна.
       document.documentElement.dataset.platform = /Android|iPhone|iPad/i.test(navigator.userAgent) ? 'mobile' : 'desktop';
+      // Маленькое окно поверх остальных открывает эту же страницу (см. mini.js).
+      if (window.__TAURI_INTERNALS__?.metadata?.currentWindow?.label === 'mini' || location.search === '?mini') document.documentElement.dataset.window = 'mini';
     </script>
     <link rel="stylesheet" href="styles.css" />
   </head>
@@ -15,60 +17,59 @@
     <main class="app-shell" aria-label="Клевер — заметки">
       <div class="window-drag-region" data-tauri-drag-region aria-hidden="true"></div>
       <div class="window-controls" aria-label="Управление окном">
-        <button id="minimizeWindow" title="Свернуть" aria-label="Свернуть">—</button>
-        <button id="maximizeWindow" title="Развернуть" aria-label="Развернуть">□</button>
-        <button id="closeWindow" class="close-window" title="Закрыть" aria-label="Закрыть">×</button>
+        <button id="minimizeWindow" title="Свернуть" aria-label="Свернуть"><i data-icon="minus"></i></button>
+        <button id="maximizeWindow" title="Развернуть" aria-label="Развернуть"><i data-icon="maximize"></i></button>
+        <button id="closeWindow" class="close-window" title="Закрыть" aria-label="Закрыть"><i data-icon="close"></i></button>
       </div>
       <div class="drawer-backdrop" id="drawerBackdrop" aria-hidden="true"></div>
       <aside class="sidebar" id="sidebar">
         <div class="brand-row">
-          <div class="brand-mark" aria-hidden="true">✦</div>
+          <div class="brand-mark" aria-hidden="true"><i data-icon="clover"></i></div>
           <span class="brand-name">Клевер</span>
-          <button class="icon-button" id="settingsButton" title="Настройки" aria-label="Настройки">⚙</button>
+          <button class="icon-button" id="settingsButton" title="Настройки" aria-label="Настройки"><i data-icon="settings"></i></button>
         </div>
 
         <div class="view-tabs" role="tablist" aria-label="Раздел">
           <button class="view-tab active" role="tab" aria-selected="true" data-view="notes" type="button">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h9l3.5 3.5v13a.5.5 0 0 1-.5.5H6a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5zM9 11h6M9 15h6"/></svg>Заметки
+            <i data-icon="note"></i>Заметки
           </button>
           <button class="view-tab" role="tab" aria-selected="false" data-view="calendar" type="button">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4m8-4v4"/></svg>Календарь
+            <i data-icon="calendar"></i>Календарь
           </button>
         </div>
 
-        <button class="new-note" id="newNoteButton"><span>＋</span> Новая заметка</button>
+        <button class="new-note" id="newNoteButton"><i data-icon="plus"></i> Новая заметка</button>
 
         <label class="search-box">
-          <span aria-hidden="true">⌕</span>
+          <i data-icon="search"></i>
           <input id="searchInput" type="search" placeholder="Поиск по всем заметкам" />
         </label>
 
         <div class="sidebar-heading">
           <span>ПАПКИ</span>
-          <button class="plain-button" id="newFolderButton" title="Создать папку">＋</button>
+          <button class="plain-button" id="newFolderButton" title="Создать папку"><i data-icon="plus"></i></button>
         </div>
         <nav class="folder-list" id="folderList" aria-label="Папки"></nav>
 
         <div class="sidebar-heading notes-heading">
           <span>ЗАМЕТКИ</span>
           <button class="plain-button import-note-button" id="importNoteButton" type="button" title="Добавить заметку из файла" aria-label="Добавить заметку из файла">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 13v6h14v-6"/></svg>
+            <i data-icon="import"></i>
           </button>
         </div>
         <nav class="note-list" id="noteList" aria-label="Заметки"></nav>
 
         <div class="clock" id="clock"></div>
-        <div class="sidebar-footer">Заметки хранятся на этом устройстве</div>
       </aside>
 
       <section class="workspace">
         <header class="toolbar" data-tauri-drag-region>
           <button class="menu-button" id="menuButton" type="button" aria-label="Меню" aria-controls="sidebar" aria-expanded="false">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+            <i data-icon="menu"></i>
           </button>
           <div class="breadcrumb" id="breadcrumb"></div>
           <div class="toolbar-actions">
-            <button class="toolbar-button" id="pinWindowButton" title="Закрепить поверх окон">⌖ <span>Поверх окон</span></button>
+            <button class="toolbar-button" id="pinWindowButton" type="button" title="Открыть заметку в маленьком окне поверх остальных" aria-label="Открыть заметку в маленьком окне поверх остальных"><i data-icon="pin"></i></button>
           </div>
         </header>
 
@@ -78,28 +79,28 @@
           <div class="note-title-row">
             <input id="noteTitle" class="note-title" placeholder="Без названия" aria-label="Заголовок заметки" />
             <button class="share-note-button" id="shareNoteButton" type="button" title="Поделиться заметкой" aria-label="Поделиться заметкой">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6"/></svg>
+              <i data-icon="share"></i>
             </button>
             <button class="delete-note-button" id="deleteNoteButton" title="Удалить заметку" aria-label="Удалить заметку">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M9 7l1-2h4l1 2m-9 0 1 13h10l1-13"/></svg>
+              <i data-icon="trash"></i>
             </button>
           </div>
           <div class="format-bar" aria-label="Форматирование">
             <div class="format-group">
-              <button type="button" data-wrap="**" title="Жирный (Ctrl+B)" aria-label="Жирный"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h5.5a3.5 3.5 0 0 1 0 7H7zM7 12h6.5a3.5 3.5 0 0 1 0 7H7z"/></svg></button>
-              <button type="button" data-wrap="_" title="Курсив (Ctrl+I)" aria-label="Курсив"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5h8M6 19h8M14 5l-4 14"/></svg></button>
-              <button type="button" data-wrap="`" title="Код" aria-label="Код"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 7-5 5 5 5M15 7l5 5-5 5"/></svg></button>
+              <button type="button" data-wrap="**" title="Жирный (Ctrl+B)" aria-label="Жирный"><i data-icon="bold"></i></button>
+              <button type="button" data-wrap="_" title="Курсив (Ctrl+I)" aria-label="Курсив"><i data-icon="italic"></i></button>
+              <button type="button" data-wrap="`" title="Код" aria-label="Код"><i data-icon="code"></i></button>
             </div>
             <span class="format-divider" aria-hidden="true"></span>
             <div class="format-group">
-              <button type="button" class="heading-button" data-prefix="# " title="Заголовок" aria-label="Заголовок"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M16 5v14M6 12h10"/></svg><span>Заголовок</span></button>
-              <button type="button" data-prefix="> " title="Цитата" aria-label="Цитата"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6v12M10 8h9M10 12h9M10 16h6"/></svg></button>
+              <button type="button" class="heading-button" data-prefix="# " title="Заголовок" aria-label="Заголовок"><i data-icon="heading"></i><span>Заголовок</span></button>
+              <button type="button" data-prefix="> " title="Цитата" aria-label="Цитата"><i data-icon="quote"></i></button>
             </div>
             <span class="format-divider" aria-hidden="true"></span>
             <div class="format-group">
-              <button type="button" data-prefix="- [ ] " title="Чек-лист" aria-label="Чек-лист"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="6" height="6" rx="1.5"/><path d="m5 7.6 1.3 1.3L8.4 6.4M13 7.5h7.5M13 16.5h7.5"/><rect x="3.5" y="13.5" width="6" height="6" rx="1.5"/></svg></button>
-              <button type="button" data-prefix="- " title="Список" aria-label="Список"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6.5h10M10 12h10M10 17.5h10"/><circle cx="5" cy="6.5" r=".9"/><circle cx="5" cy="12" r=".9"/><circle cx="5" cy="17.5" r=".9"/></svg></button>
-              <button type="button" id="insertImageButton" class="image-button" title="Вставить фото (или Ctrl+V, или перетащите файл)" aria-label="Вставить фото"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.7"/><path d="m4.5 17 4.5-4.5 3.5 3.5 2.5-2.5 4.5 4.5"/></svg></button>
+              <button type="button" data-prefix="- [ ] " title="Чек-лист" aria-label="Чек-лист"><i data-icon="task"></i></button>
+              <button type="button" data-prefix="- " title="Список" aria-label="Список"><i data-icon="list"></i></button>
+              <button type="button" id="insertImageButton" class="image-button" title="Вставить фото (или Ctrl+V, или перетащите файл)" aria-label="Вставить фото"><i data-icon="photo"></i></button>
             </div>
             <input id="imageInput" type="file" accept="image/*" multiple hidden />
           </div>
@@ -108,13 +109,13 @@
         </div>
         <div class="note-slider hidden" id="noteSlider" aria-hidden="true"></div>
         <div class="calendar-view" id="calendarView" role="tabpanel" aria-label="Календарь"></div>
-        <div class="save-indicator" id="saveIndicator">Сохранено</div>
+        <div class="save-indicator" id="saveIndicator" aria-hidden="true"><i data-icon="check"></i></div>
       </section>
     </main>
 
     <dialog id="settingsDialog">
       <form method="dialog" class="dialog-card glass-dialog">
-        <div class="dialog-title-row"><h2>Настройки</h2><button class="icon-button" value="cancel">×</button></div>
+        <div class="dialog-title-row"><h2>Настройки</h2><button class="icon-button" value="cancel"><i data-icon="close"></i></button></div>
         <label class="setting-label">Тема
           <select id="themeSelect"><option value="system">Как в системе</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select>
         </label>
@@ -147,7 +148,7 @@
             <span class="dialog-kicker">ПАПКИ</span>
             <h2 id="folderDialogTitle">Новая папка</h2>
           </div>
-          <button class="icon-button" type="button" id="cancelFolderButton" aria-label="Закрыть">×</button>
+          <button class="icon-button" type="button" id="cancelFolderButton" aria-label="Закрыть"><i data-icon="close"></i></button>
         </div>
         <p class="dialog-description" id="folderDialogText">Название потом можно изменить.</p>
         <label class="setting-label">Название папки
@@ -164,7 +165,7 @@
             <span class="dialog-kicker">СРОК ЗАДАЧИ</span>
             <h2>Дата и время</h2>
           </div>
-          <button class="icon-button" type="button" id="cancelTaskDueButton" aria-label="Закрыть">×</button>
+          <button class="icon-button" type="button" id="cancelTaskDueButton" aria-label="Закрыть"><i data-icon="close"></i></button>
         </div>
         <p class="dialog-description">Когда нужно выполнить задачу <strong id="taskDueName"></strong>?</p>
         <div class="due-fields">
@@ -181,7 +182,7 @@
             <span class="dialog-kicker" id="updateKicker">ОБНОВЛЕНИЕ</span>
             <h2 id="updateTitle">Доступна новая версия</h2>
           </div>
-          <button class="icon-button" type="button" id="updateCloseButton" aria-label="Закрыть">×</button>
+          <button class="icon-button" type="button" id="updateCloseButton" aria-label="Закрыть"><i data-icon="close"></i></button>
         </div>
         <p class="dialog-description" id="updateSubtitle"></p>
         <div class="update-notes" id="updateNotes"></div>
@@ -204,7 +205,7 @@
             <span class="dialog-kicker danger-kicker">СООБЩИТЬ ОБ ОШИБКЕ</span>
             <h2>Что пошло не так?</h2>
           </div>
-          <button class="icon-button" type="button" id="bugCloseButton" aria-label="Закрыть">×</button>
+          <button class="icon-button" type="button" id="bugCloseButton" aria-label="Закрыть"><i data-icon="close"></i></button>
         </div>
         <p class="dialog-description">Опишите, что вы делали и что произошло. К отчёту добавятся версия программы и сведения о системе — тексты заметок не отправляются.</p>
         <label class="setting-label">Описание
@@ -224,7 +225,7 @@
             <span class="dialog-kicker" data-confirm-kicker></span>
             <h2 id="confirmTitle" data-confirm-title></h2>
           </div>
-          <button class="icon-button" type="button" data-confirm-close aria-label="Закрыть">×</button>
+          <button class="icon-button" type="button" data-confirm-close aria-label="Закрыть"><i data-icon="close"></i></button>
         </div>
         <p class="dialog-description" id="confirmText" data-confirm-text></p>
         <menu><button type="button" class="secondary" data-confirm-cancel>Отмена</button><button type="button" data-confirm-ok>OK</button></menu>
