@@ -13,7 +13,6 @@ import { createClock } from './clock.js';
 import { createExpenses } from './expenses.js';
 import { initReminders } from './reminders.js';
 import { initWidget } from './widget.js';
-import { initShare } from './share.js';
 import { isMini, initMiniHost, initMiniWindow } from './mini.js';
 const STORAGE_KEY = 'klever-notes-v1';
 const CALENDAR_ICON = icon('calendar', 14);
@@ -186,6 +185,22 @@ function currentBlock(tag){ const sel=document.getSelection(); let node=sel.anch
 function unwrapBlock(block){ const sel=document.getSelection(); const anchor=sel.anchorNode, offset=sel.anchorOffset; const frag=document.createDocumentFragment(); const hasBlocks=[...block.childNodes].some(n=>n.nodeType===1&&/^(P|DIV|H[1-6]|UL|OL|PRE|BLOCKQUOTE)$/.test(n.tagName)); if(hasBlocks){ while(block.firstChild) frag.appendChild(block.firstChild); } else { const p=document.createElement('p'); while(block.firstChild) p.appendChild(block.firstChild); if(!p.childNodes.length) p.innerHTML='<br>'; frag.appendChild(p); } block.replaceWith(frag); if(anchor&&els.editor.contains(anchor)){ try{ const r=document.createRange(); r.setStart(anchor,Math.min(offset,anchor.nodeType===3?anchor.length:anchor.childNodes.length)); r.collapse(true); sel.removeAllRanges(); sel.addRange(r); }catch{} } }
 function toggleBlock(tag){ const block=currentBlock(tag); if(block) unwrapBlock(block); else document.execCommand('formatBlock', false, tag); }
 function insertFormat(button) { const n=currentNote(); if (!n) return; els.editor.focus(); const prefix=button.dataset.prefix, wrap=button.dataset.wrap; if (wrap === '**') document.execCommand('bold'); else if (wrap === '_') document.execCommand('italic'); else if (wrap === '`') toggleBlock('pre'); else if (prefix === '# ') toggleBlock('h2'); else if (prefix === '- ') document.execCommand('insertUnorderedList'); else if (prefix === '> ') toggleBlock('blockquote'); else if (prefix === '- [ ] ') insertTasks(); n.content=serializeContent(els.editor); n.updatedAt=Date.now(); scheduleSave(); }
+// Enter в цитате: новая строка остаётся в той же цитате, а не начинает вторую рядом.
+// Enter на пустой последней строке выходит из цитаты в обычный текст.
+els.editor.addEventListener('beforeinput',e=>{
+  if(e.inputType!=='insertParagraph'||e.target!==els.editor||e.defaultPrevented) return;
+  const quote=currentBlock('blockquote'), sel=document.getSelection(); if(!quote||currentBlock('li')) return;
+  e.preventDefault();
+  if(!sel.isCollapsed||!onEmptyLastLine(quote,sel)){ document.execCommand('insertLineBreak'); return; }
+  if(quote.textContent.trim()){ document.execCommand('delete'); document.execCommand('insertParagraph'); }
+  const last=currentBlock('blockquote'), line=currentBlock('blockquote > p, blockquote > div');
+  // Цитата из вставленных абзацев: наружу выходит только пустая строка, остальное остаётся цитатой.
+  if(line&&line.parentElement.children.length>1){ line.parentElement.after(line); placeCaret(line,false); } else if(last) unwrapBlock(last);
+  saveEditor(); });
+function onEmptyLastLine(block,sel){ const part=(toCaret)=>{ const r=document.createRange(); r.selectNodeContents(block); if(toCaret) r.setEnd(sel.anchorNode,sel.anchorOffset); else r.setStart(sel.anchorNode,sel.anchorOffset); const box=document.createElement('div'); box.append(r.cloneContents()); return box; };
+  const before=part(true), after=part(false); if(after.textContent.trim()||after.querySelectorAll('br').length>1||after.querySelector('img')) return false;
+  let tail=before.lastChild; while(tail&&(tail.nodeType===3?!tail.textContent:tail.lastChild)) tail=tail.nodeType===3?tail.previousSibling:tail.lastChild;
+  return !tail||tail.nodeName==='BR'||(!before.textContent.trim()&&!before.querySelector('img')); }
 // Кнопка чек-листа: если текст уже написан (выделен или в текущей строке) — он становится названием задачи.
 // Несколько строк — несколько задач. Пустая строка — обычная «Новая задача».
 // Повторное нажатие работает как переключатель: задача снова становится обычным текстом
@@ -328,7 +343,7 @@ $('#settingsButton').onclick=()=>{els.theme.value=state.settings.theme;els.setti
 $('#saveSettingsButton').onclick=()=>{state.settings.theme=els.theme.value;applyTheme();persist();window.dispatchEvent(new Event('klever:theme'));};
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='n'){e.preventDefault();createNote();}});
 // Контекстное меню (ПКМ)
-const ICONS=Object.fromEntries(['share','cut','copy','paste','select','bold','italic','task','check','calendar','photo','up','down','edit','trash','open','star','plus','folder','settings','import'].map(name=>[name,icon(name)])); ICONS.clear=icon('close'); ICONS.notes=icon('note');
+const ICONS=Object.fromEntries(['cut','copy','paste','select','bold','italic','task','check','calendar','photo','up','down','edit','trash','open','star','plus','folder','settings'].map(name=>[name,icon(name)])); ICONS.clear=icon('close'); ICONS.notes=icon('note');
 function textItems(target){ const isField=target.matches('input:not([readonly]),textarea'); const editable=isField||Boolean(target.closest('[contenteditable="true"]')); const hasSelection=isField?target.selectionStart!==target.selectionEnd:!document.getSelection().isCollapsed; return [ {label:'Вырезать',icon:ICONS.cut,hint:'Ctrl+X',disabled:!editable||!hasSelection,action:()=>document.execCommand('cut')}, {label:'Копировать',icon:ICONS.copy,hint:'Ctrl+C',disabled:!hasSelection,action:()=>document.execCommand('copy')}, {label:'Вставить',icon:ICONS.paste,hint:'Ctrl+V',disabled:!editable,action:()=>pasteInto(target)}, {label:'Выделить всё',icon:ICONS.select,hint:'Ctrl+A',action:()=>{ if(isField) target.select(); else { target.closest('[contenteditable="true"]')?.focus(); document.execCommand('selectAll'); } }} ]; }
 async function pasteInto(target){ const isField=target.matches('input,textarea'); const sel=document.getSelection(); const range=!isField&&sel.rangeCount?sel.getRangeAt(0).cloneRange():null; let text; try{ text=await navigator.clipboard.readText(); }catch{ alertDialog({kicker:'БУФЕР ОБМЕНА',title:'Не удалось вставить',text:'Нет доступа к буферу обмена. Нажмите Ctrl+V.'}); return; } if(!text) return; if(isField){ target.focus(); target.setRangeText(text,target.selectionStart,target.selectionEnd,'end'); target.dispatchEvent(new Event('input',{bubbles:true})); } else { els.editor.focus(); if(range){ sel.removeAllRanges(); sel.addRange(range); } document.execCommand('insertText',false,text); } }
 const formatButton=sel=>document.querySelector(`.format-bar [${sel}]`);
@@ -344,10 +359,10 @@ document.addEventListener('contextmenu',e=>{
   if(img){ items=[ img.closest('.task-photos')&&img.src&&{label:'Открыть',icon:ICONS.open,action:()=>openViewer(img)}, {label:'Удалить фото',icon:ICONS.trash,danger:true,action:()=>removePhoto(img)} ]; }
   else if(task&&!t.closest('.task-edit,.task-note-edit')){ const done=task.classList.contains('done'); const chip=task.querySelector('[data-task-due]'); const hasDue=Boolean(chip?.dataset.taskDue); const list=[...els.editor.querySelectorAll('[data-task]')], pos=list.indexOf(task); items=[ {label:done?'Вернуть в работу':'Отметить выполненной',icon:ICONS.check,action:()=>toggleTask(task)}, {label:'Переместить выше',icon:ICONS.up,disabled:pos<=0,action:()=>{ if(moveTask(els.editor,task,-1)) saveEditor(); }}, {label:'Переместить ниже',icon:ICONS.down,disabled:pos>=list.length-1,action:()=>{ if(moveTask(els.editor,task,1)) saveEditor(); }}, {label:hasDue?'Изменить дату и время':'Добавить дату и время',icon:ICONS.calendar,action:()=>openDueDialog(chip)}, hasDue&&{label:'Убрать срок',icon:ICONS.clear,action:()=>{chip.dataset.taskDue='';refreshDueChips();saveEditor();}}, {label:task.classList.contains('has-note')?'Изменить дополнение':'Добавить дополнение',icon:ICONS.edit,action:()=>editTaskNote(task)}, {label:'Прикрепить фото',icon:ICONS.photo,action:()=>pickTaskPhotos(task)}, {label:'Переименовать',icon:ICONS.edit,action:()=>editTaskLabel(task.querySelector('[data-task-label]'))}, '-', {label:'Удалить задачу',icon:ICONS.trash,danger:true,action:()=>openDeleteTaskDialog(task)} ]; }
   else if(t.matches('input,textarea')||t.closest('[contenteditable="true"]')){ items=textItems(t); if(t.closest('#editor')&&els.editor.isContentEditable) items.push('-',{label:'Жирный',icon:ICONS.bold,hint:'Ctrl+B',action:()=>insertFormat(formatButton('data-wrap="**"'))},{label:'Курсив',icon:ICONS.italic,hint:'Ctrl+I',action:()=>insertFormat(formatButton('data-wrap="_"'))},{label:'Добавить задачу',icon:ICONS.task,action:()=>insertFormat(formatButton('data-prefix="- [ ] "'))}); }
-  else if(noteBtn){ const n=state.notes.find(x=>x.id===noteBtn.dataset.note); if(n) items=[ {label:'Открыть',icon:ICONS.open,action:()=>selectNote(n.id)}, {label:n.pinned?'Открепить':'Закрепить наверху',icon:ICONS.star,action:()=>{n.pinned=!n.pinned;n.updatedAt=Date.now();persist();render();}}, {label:'Поделиться',icon:ICONS.share,action:()=>noteShare.share(n)}, '-', {label:'Удалить заметку',icon:ICONS.trash,danger:true,action:()=>deleteNote(n)} ]; }
+  else if(noteBtn){ const n=state.notes.find(x=>x.id===noteBtn.dataset.note); if(n) items=[ {label:'Открыть',icon:ICONS.open,action:()=>selectNote(n.id)}, {label:n.pinned?'Открепить':'Закрепить наверху',icon:ICONS.star,action:()=>{n.pinned=!n.pinned;n.updatedAt=Date.now();persist();render();}}, '-', {label:'Удалить заметку',icon:ICONS.trash,danger:true,action:()=>deleteNote(n)} ]; }
   else if(folderBtn){ const folder=state.folders.find(f=>f.id===folderBtn.dataset.folder); if(folder) items=[ {label:'Открыть папку',icon:ICONS.folder,action:()=>folderBtn.click()}, {label:'Новая заметка в папке',icon:ICONS.plus,action:()=>{state.activeFolder=folder.id;createNote();}}, {label:'Переименовать',icon:ICONS.edit,action:()=>openFolderDialog(folder)}, '-', {label:'Удалить папку',icon:ICONS.trash,danger:true,action:()=>deleteFolder(folder)} ]; }
   else if(isMini||t.closest('dialog')){ items=[]; }
-  else { items=[ {label:'Новая заметка',icon:ICONS.plus,hint:'Ctrl+N',action:createNote}, {label:'Новая папка',icon:ICONS.folder,action:openFolderDialog}, {label:'Добавить заметку из файла',icon:ICONS.import,action:()=>noteShare.pickFile()}, '-', view==='calendar'?{label:'Перейти к заметкам',icon:ICONS.notes,action:()=>setView('notes')}:{label:'Открыть календарь',icon:ICONS.calendar,action:()=>setView('calendar')}, {label:'Настройки',icon:ICONS.settings,action:()=>$('#settingsButton').click()} ]; }
+  else { items=[ {label:'Новая заметка',icon:ICONS.plus,hint:'Ctrl+N',action:createNote}, {label:'Новая папка',icon:ICONS.folder,action:openFolderDialog}, '-', view==='calendar'?{label:'Перейти к заметкам',icon:ICONS.notes,action:()=>setView('notes')}:{label:'Открыть календарь',icon:ICONS.calendar,action:()=>setView('calendar')}, {label:'Настройки',icon:ICONS.settings,action:()=>$('#settingsButton').click()} ]; }
   showMenu(e.clientX,e.clientY,items);
 });
 const noteScroll=$('#noteScroll');
@@ -411,10 +426,6 @@ if(!isMini) initSync({ mobile:isMobile, settings:state.settings, mount:$('#repor
 if(!isMini) initReminders({ settings:state.settings, getNotes:()=>state.notes, save:persist, mount:$('#appVersionText').closest('.update-settings') });
 // Виджет «Ближайшие задачи» на главном экране телефона
 if(!isMini) initWidget({ getNotes:()=>state.notes });
-// «Поделиться заметкой»: файл с заметкой и её фото; на другом устройстве из него получается такая же заметка
-var noteShare=initShare({ flush:commitEditor, addNote:({title,content})=>{ commitEditor(); if(view!=='notes') setView('notes'); if(inTrash()||!state.folders.some(f=>f.id===state.activeFolder)) state.activeFolder=state.folders[0].id; els.search.value=''; const note={id:newId(),folderId:state.activeFolder,title,content:normalizeTasks(content),updatedAt:Date.now(),pinned:false}; state.notes.unshift(note); state.activeNote=note.id; setDrawer(false); render(); persist(); } });
-$('#shareNoteButton').onclick=()=>noteShare.share(currentNote());
-$('#importNoteButton').onclick=()=>noteShare.pickFile();
 // Расходы: зелёная карточка над часами
 var expensesUI=createExpenses({ mount:$('#clock'), getExpenses:()=>state.expenses, beforeOpen:()=>setDrawer(false),
   getBudget:()=>state.settings.expenseBudget||0, setBudget:value=>{ state.settings.expenseBudget=value; persist(); if(view==='calendar') calendar.render(); },
