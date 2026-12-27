@@ -12,6 +12,8 @@
       if (window.__TAURI_INTERNALS__?.metadata?.currentWindow?.label === 'mini' || location.search === '?mini') document.documentElement.dataset.window = 'mini';
     </script>
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="design.css" />
+    <link rel="stylesheet" href="palettes.css" />
   </head>
   <body>
     <main class="app-shell" aria-label="Клевер — заметки">
@@ -22,37 +24,33 @@
         <button id="closeWindow" class="close-window" title="Закрыть" aria-label="Закрыть"><i data-icon="close"></i></button>
       </div>
       <div class="drawer-backdrop" id="drawerBackdrop" aria-hidden="true"></div>
+      <!-- Разделы: на компьютере полоса слева, на телефоне — панель внизу -->
+      <nav class="rail" aria-label="Разделы">
+        <div class="brand-mark" title="Клевер" aria-hidden="true"><i data-icon="clover"></i></div>
+        <div class="view-tabs">
+          <button class="view-tab active" data-section="notes" type="button"><i data-icon="note"></i><span>Заметки</span></button>
+          <button class="view-tab" data-section="calendar" type="button"><i data-icon="calendar"></i><span>Календарь</span></button>
+          <button class="view-tab" data-section="expenses" type="button"><i data-icon="wallet"></i><span>Расходы</span></button>
+        </div>
+        <button class="view-tab" id="settingsButton" data-section="settings" type="button"><i data-icon="settings"></i><span>Настройки</span></button>
+      </nav>
       <aside class="sidebar" id="sidebar">
-        <div class="brand-row">
-          <div class="brand-mark" aria-hidden="true"><i data-icon="clover"></i></div>
-          <span class="brand-name">Клевер</span>
-          <button class="icon-button" id="settingsButton" title="Настройки" aria-label="Настройки"><i data-icon="settings"></i></button>
+        <div class="list-top">
+          <label class="search-box">
+            <i data-icon="search"></i>
+            <input id="searchInput" type="search" placeholder="Поиск" aria-label="Поиск по всем заметкам" />
+          </label>
+          <button class="new-note" id="newNoteButton" type="button" title="Новая заметка (Ctrl+N)" aria-label="Новая заметка"><i data-icon="plus"></i></button>
         </div>
-
-        <div class="view-tabs" role="tablist" aria-label="Раздел">
-          <button class="view-tab active" role="tab" aria-selected="true" data-view="notes" type="button">
-            <i data-icon="note"></i>Заметки
-          </button>
-          <button class="view-tab" role="tab" aria-selected="false" data-view="calendar" type="button">
-            <i data-icon="calendar"></i>Календарь
-          </button>
-        </div>
-
-        <button class="new-note" id="newNoteButton"><i data-icon="plus"></i> Новая заметка</button>
-
-        <label class="search-box">
-          <i data-icon="search"></i>
-          <input id="searchInput" type="search" placeholder="Поиск по всем заметкам" />
-        </label>
 
         <div class="sidebar-heading">
-          <span>ПАПКИ</span>
+          <span>Папки</span>
           <button class="plain-button" id="newFolderButton" title="Создать папку"><i data-icon="plus"></i></button>
         </div>
         <nav class="folder-list" id="folderList" aria-label="Папки"></nav>
 
         <div class="sidebar-heading notes-heading">
-          <span>ЗАМЕТКИ</span>
+          <span>Заметки</span>
         </div>
         <nav class="note-list" id="noteList" aria-label="Заметки"></nav>
 
@@ -103,38 +101,48 @@
         </div>
         <div class="note-slider hidden" id="noteSlider" aria-hidden="true"></div>
         <div class="calendar-view" id="calendarView" role="tabpanel" aria-label="Календарь"></div>
+        <div class="settings-view" id="settingsView">
+          <div class="settings-page">
+            <h1>Настройки</h1>
+            <label class="setting-label">Тема
+              <select id="themeSelect"><option value="system">Как в системе</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select>
+            </label>
+            <fieldset class="palette-field">
+              <legend>Цвета</legend>
+              <div class="palette-options" id="paletteOptions">
+                <label><input type="radio" name="palette" value="violet" /><span class="palette-swatch" style="background:linear-gradient(90deg,#5b46d8 34%,#f3f1f8 34% 67%,#5b46d8 67%)"></span>Фиолетовая</label>
+                <label><input type="radio" name="palette" value="lilac" /><span class="palette-swatch" style="background:linear-gradient(90deg,#e6e0fb 34%,#f8f7fc 34% 67%,#5b46d8 67%)"></span>Сирень</label>
+                <label><input type="radio" name="palette" value="graphite" /><span class="palette-swatch" style="background:linear-gradient(90deg,#2b2a30 34%,#f4f4f5 34% 67%,#6a4fe0 67%)"></span>Графит</label>
+                <label><input type="radio" name="palette" value="ink" /><span class="palette-swatch" style="background:linear-gradient(90deg,#1f2d5c 34%,#f1f4f9 34% 67%,#2b57c9 67%)"></span>Чернила</label>
+                <label><input type="radio" name="palette" value="berry" /><span class="palette-swatch" style="background:linear-gradient(90deg,#63234f 34%,#f8f3f6 34% 67%,#9b2c74 67%)"></span>Ежевика</label>
+                <label><input type="radio" name="palette" value="clay" /><span class="palette-swatch" style="background:linear-gradient(90deg,#8a3a22 34%,#f9f4ee 34% 67%,#ad4520 67%)"></span>Терракота</label>
+              </div>
+            </fieldset>
+            <div class="update-settings">
+              <div class="update-row">
+                <div>
+                  <strong>Обновления</strong>
+                  <small id="appVersionText">Версия —</small>
+                </div>
+                <button type="button" class="toolbar-button" id="checkUpdatesButton">Проверить обновления</button>
+              </div>
+              <label class="check-row"><input type="checkbox" id="autoUpdateInput" checked /> Проверять автоматически раз в день</label>
+            </div>
+            <div class="update-settings">
+              <div class="update-row">
+                <div>
+                  <strong>Ошибка в программе</strong>
+                  <small>Отчёт откроется в браузере как заявка на GitHub</small>
+                </div>
+                <button type="button" class="toolbar-button" id="reportBugButton">Сообщить об ошибке</button>
+              </div>
+            </div>
+          </div>
+        </div>
         <div class="save-indicator" id="saveIndicator" aria-hidden="true"><i data-icon="check"></i></div>
       </section>
     </main>
 
-    <dialog id="settingsDialog">
-      <form method="dialog" class="dialog-card glass-dialog">
-        <div class="dialog-title-row"><h2>Настройки</h2><button class="icon-button" value="cancel"><i data-icon="close"></i></button></div>
-        <label class="setting-label">Тема
-          <select id="themeSelect"><option value="system">Как в системе</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select>
-        </label>
-        <div class="update-settings">
-          <div class="update-row">
-            <div>
-              <strong>Обновления</strong>
-              <small id="appVersionText">Версия —</small>
-            </div>
-            <button type="button" class="toolbar-button" id="checkUpdatesButton">Проверить обновления</button>
-          </div>
-          <label class="check-row"><input type="checkbox" id="autoUpdateInput" checked /> Проверять автоматически раз в день</label>
-        </div>
-        <div class="update-settings">
-          <div class="update-row">
-            <div>
-              <strong>Ошибка в программе</strong>
-              <small>Отчёт откроется в браузере как заявка на GitHub</small>
-            </div>
-            <button type="button" class="toolbar-button" id="reportBugButton">Сообщить об ошибке</button>
-          </div>
-        </div>
-        <menu><button value="cancel" class="secondary">Отмена</button><button value="default" id="saveSettingsButton">Сохранить</button></menu>
-      </form>
-    </dialog>
     <dialog id="folderDialog">
       <form id="folderForm" class="dialog-card glass-dialog folder-dialog">
         <div class="dialog-title-row">
@@ -167,6 +175,18 @@
           <label class="setting-label">Время<input id="taskDueTime" type="time" /></label>
         </div>
         <menu><button type="button" id="clearTaskDueButton" class="secondary danger-text">Убрать срок</button><span class="format-spacer"></span><button type="button" id="cancelTaskDueButtonSecondary" class="secondary">Отмена</button><button type="submit">Сохранить</button></menu>
+      </form>
+    </dialog>
+    <dialog id="dayTaskDialog">
+      <form id="dayTaskForm" class="dialog-card glass-dialog">
+        <div class="dialog-title-row"><h2>Новая задача</h2><button class="icon-button" type="button" id="dayTaskClose" aria-label="Закрыть"><i data-icon="close"></i></button></div>
+        <label class="setting-label">Что сделать<input id="dayTaskName" maxlength="200" autocomplete="off" placeholder="Например, позвонить мастеру" required /></label>
+        <div class="due-fields">
+          <label class="setting-label">Дата<input id="dayTaskDate" type="date" required /></label>
+          <label class="setting-label">Время<input id="dayTaskTime" type="time" /></label>
+        </div>
+        <label class="setting-label">В какую заметку<select id="dayTaskNote"></select></label>
+        <menu><button type="button" id="dayTaskCancel" class="secondary">Отмена</button><button type="submit">Добавить</button></menu>
       </form>
     </dialog>
     <dialog id="updateDialog">

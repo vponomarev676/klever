@@ -1,7 +1,7 @@
 // Напоминания о сроках задач чек-листов.
 //  • ПК: пока Клевер открыт (можно свернуть), каждые 20 секунд проверяем сроки и показываем уведомление Windows.
 //  • Телефон: напоминания заранее ставятся в Android — они придут, даже если приложение закрыто.
-// Настройка «Напоминания» (за сколько минут) — в окне настроек, у каждого устройства своя.
+// Настройка «Напоминания» (за сколько минут) — в разделе «Настройки», у каждого устройства своя.
 const isTauri = '__TAURI_INTERNALS__' in window;
 const mobile = document.documentElement.dataset.platform === 'mobile';
 const FIRED_KEY = 'klever-reminders-fired';
@@ -53,7 +53,7 @@ function text(task, lead) {
  * @param settings  state.settings (здесь хранится reminderLead)
  * @param getNotes  () => заметки
  * @param save      сохранить настройки
- * @param mount     перед каким элементом поставить настройку в окне «Настройки»
+ * @param mount     перед каким элементом поставить настройку в разделе «Настройки»
  */
 export function initReminders({ settings, getNotes, save, mount }) {
   settings.reminderLead ??= '15';

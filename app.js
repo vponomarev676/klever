@@ -23,6 +23,7 @@ const DRAG_HANDLE = '<button class="task-drag" data-task-drag="true" type="butto
 // Стрелочка справа от задачи: раскрывает «дополнение» — поясняющий текст под задачей.
 const MORE_BUTTON = '<button class="task-more" data-task-more="true" type="button" title="Дополнение к задаче" aria-label="Дополнение к задаче">' + icon('right', 15) + '</button>';
 const newId = () => crypto.randomUUID();
+const pad = n => String(n).padStart(2, '0');
 const sample = {
   folders: [{ id: 'notes', name: 'Заметки' }, { id: 'ideas', name: 'Идеи' }],
   notes: [{ id: 'welcome', folderId: 'notes', title: 'Добро пожаловать в Клевер', body: '# Первые шаги\n\n- [ ] Создать первую заметку\n- [ ] Добавить срок задаче\n- [ ] Закрепить заметку поверх окон', updatedAt: Date.now(), pinned: true }],
@@ -37,7 +38,7 @@ let renderingEditor = false; // заметка перерисовывается 
 let editorDirty = false, editorDirtyNote = null, editorNoteId = null; // editorNoteId — какая заметка сейчас в редакторе // набранный текст ещё не скопирован в заметку (см. commitEditor)
 let saveTimer;
 const $ = (s) => document.querySelector(s);
-const els = { folderList: $('#folderList'), noteList: $('#noteList'), search: $('#searchInput'), title: $('#noteTitle'), editor: $('#editor'), breadcrumb: $('#breadcrumb'), indicator: $('#saveIndicator'), settings: $('#settingsDialog'), theme: $('#themeSelect'), pin: $('#pinWindowButton') };
+const els = { folderList: $('#folderList'), noteList: $('#noteList'), search: $('#searchInput'), title: $('#noteTitle'), editor: $('#editor'), breadcrumb: $('#breadcrumb'), indicator: $('#saveIndicator'), settings: $('#settingsView'), theme: $('#themeSelect'), pin: $('#pinWindowButton') };
 function taskHtml(label = 'Новая задача', done = false) { return `<div class="task ${done ? 'done' : ''}" data-task="true" contenteditable="false">${DRAG_HANDLE}<button class="task-check" data-task-toggle="true" type="button" title="Отметить как готовую">${done ? CHECK_ICON : ''}</button><span class="task-label" data-task-label="true" title="Нажмите, чтобы изменить">${escapeHtml(label)}</span>${MORE_BUTTON}<button class="task-due" data-task-due="" type="button" title="Добавить дату и время" aria-label="Добавить дату и время">${CALENDAR_ICON}</button>${PHOTO_BUTTON}<button class="task-delete" data-task-delete="true" type="button" title="Удалить задачу" aria-label="Удалить задачу">${DELETE_ICON}</button></div>`; }
 function normalizeTasks(content) { const box = document.createElement('div'); box.innerHTML = content || ''; box.querySelectorAll('button.task').forEach(old => { const replacement = document.createElement('div'); replacement.innerHTML = taskHtml(old.textContent.trim() || 'Новая задача', old.classList.contains('done')); old.replaceWith(replacement.firstChild); }); repairTasks(box); box.querySelectorAll('[data-task]').forEach(task => { task.classList.remove('task-enter', 'check-pop'); syncTaskNote(task); }); return box.innerHTML; }
 // Починка задач. У исправной задачи кнопки идут в строгом порядке и без собственных стилей.
@@ -126,6 +127,13 @@ const inTrash=()=>state.activeFolder===TRASH;
 const folderName=id=>state.folders.find(f=>f.id===id)?.name||'Заметки';
 const matches=(n,q)=>`${n.title} ${plainText(n.content || n.body)}`.toLowerCase().includes(q);
 function listedNotes(q){ if(inTrash()) return (state.trash||[]).filter(n=>!q||matches(n,q)).sort((a,b)=>b.deletedAt-a.deletedAt); return state.notes.filter(n=>(q||n.folderId===state.activeFolder)&&(!q||matches(n,q))).sort((a,b)=>Number(b.pinned)-Number(a.pinned)||b.updatedAt-a.updatedAt); }
+// Строка списка: название, дата и начало текста. Текст берём из разметки заметки, поэтому запоминаем его до следующей правки.
+const snippets=new Map();
+function snippetOf(n){ const saved=snippets.get(n.id); if(saved&&saved.content===n.content) return saved.text; const text=cardParts(n,'').text.replace(/^• /,'').slice(0,90); snippets.set(n.id,{content:n.content,text}); return text; }
+function noteRow(n,q){ return `<button class="nav-item note-row ${n.id===state.activeNote?'active':''}" data-note="${n.id}"><span class="nav-label">${escapeHtml(n.title||'Без названия')}</span>${n.pinned?icon('starOn',14):''}<span class="note-row-sub"><time>${rowDate(n.updatedAt)}</time>${escapeHtml(q?folderName(n.folderId):snippetOf(n)||'Пустая заметка')}</span></button>`; }
+// Над заметкой — папка и дата правки: название и так крупно стоит ниже.
+function crumb(n){ return `${folderName(n.folderId)} · изменена ${noteDate(n.updatedAt)}`; }
+function rowDate(ts){ const d=new Date(ts), now=new Date(); return d.toDateString()===now.toDateString()?d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('ru-RU',d.getFullYear()===now.getFullYear()?{day:'numeric',month:'short'}:{day:'2-digit',month:'2-digit',year:'2-digit'}); }
 function render() {
   commitEditor(); // несохранённый набор — в заметку, прежде чем перерисовать редактор
   const q = els.search.value.trim().toLowerCase();
@@ -133,13 +141,13 @@ function render() {
   els.folderList.innerHTML = state.folders.map(f => `<button class="nav-item ${f.id === state.activeFolder && !q ? 'active' : ''}" data-folder="${f.id}">${folderIcon(f)}<span class="nav-label">${escapeHtml(f.name)}</span><span class="muted">${state.notes.filter(n => n.folderId === f.id).length}</span></button>`).join('')
     + (trashCount ? `<button class="nav-item trash-item ${inTrash() ? 'active' : ''}" data-trash-open>${icon('trash')}<span class="nav-label">Корзина</span><span class="muted">${trashCount}</span></button>` : '');
   const notes = listedNotes(q);
-  els.noteList.innerHTML = inTrash() ? '<p class="muted" style="padding:8px">Заметки в корзине — справа</p>' : notes.length ? notes.map(n => `<button class="nav-item ${n.id === state.activeNote ? 'active' : ''}" data-note="${n.id}">${icon(n.pinned ? 'starOn' : 'note')}<span class="nav-label">${escapeHtml(n.title || 'Без названия')}${q ? `<small class="nav-folder">${escapeHtml(folderName(n.folderId))}</small>` : ''}</span></button>`).join('') : `<p class="muted" style="padding:8px">${q ? 'Ничего не найдено' : 'Нет заметок'}</p>`;
-  $('.notes-heading span').textContent = q ? 'НАЙДЕНО ВО ВСЕХ ПАПКАХ' : 'ЗАМЕТКИ';
+  els.noteList.innerHTML = inTrash() ? '<p class="muted" style="padding:8px">Заметки в корзине — справа</p>' : notes.length ? notes.map(n => noteRow(n,q)).join('') : `<p class="muted" style="padding:8px">${q ? 'Ничего не найдено' : 'Нет заметок'}</p>`;
+  $('.notes-heading span').textContent = q ? 'Найдено во всех папках' : 'Заметки';
   const note = inTrash() ? null : currentNote();
   const overview=$('#folderOverview'), editorWrap=$('#editorWrap');
   if (!note) { els.title.value=''; els.editor.innerHTML=''; editorNoteId=null; els.title.disabled=true; els.editor.contentEditable='false'; editorWrap.classList.add('hidden'); overview.classList.remove('hidden'); renderFolderOverview(overview, notes, q); return; }
   editorWrap.classList.remove('hidden'); overview.classList.add('hidden');
-  els.title.disabled=false; els.editor.contentEditable='true'; els.title.value=note.title; renderingEditor=true; els.editor.innerHTML=note.content || markdown(note.body); editorNoteId=note.id; queueMicrotask(()=>{ renderingEditor=false; }); refreshTaskIcons(); refreshDueChips(); hydrateImages(els.editor); const folder=state.folders.find(f=>f.id===note.folderId); els.breadcrumb.textContent=`${folder?.name || 'Заметки'} / ${note.title || 'Без названия'}`;
+  els.title.disabled=false; els.editor.contentEditable='true'; els.title.value=note.title; renderingEditor=true; els.editor.innerHTML=note.content || markdown(note.body); editorNoteId=note.id; queueMicrotask(()=>{ renderingEditor=false; }); refreshTaskIcons(); refreshDueChips(); hydrateImages(els.editor); els.breadcrumb.textContent=crumb(note);
 }
 // Открытая папка без выбранной заметки: карточки заметок, из которых можно выбрать нужную.
 function noteDate(ts){ const d=new Date(ts); const today=new Date(); return d.toDateString()===today.toDateString()?`сегодня, ${d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`:d.toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:d.getFullYear()===today.getFullYear()?undefined:'numeric'}); }
@@ -172,11 +180,37 @@ document.addEventListener('click',e=>{ const r=e.target.closest('[data-trash-res
 document.addEventListener('click',e=>{ const card=e.target.closest('#folderOverview [data-note]'); if(card){ selectNote(card.dataset.note); return; } if(e.target.closest('[data-overview-new]')) createNote(); });
 // Вкладки «Заметки» и «Календарь»
 let view='notes';
-const calendar=createCalendar({ root:$('#calendarView'), getNotes:()=>state.notes, openTask,
-  getExpenses:()=>state.expenses, openExpenses:day=>expensesUI.open(day), openStats:month=>expensesUI.openStats(month),
-  getMode:()=>state.settings.calendarMode||'tasks', setMode:mode=>{ state.settings.calendarMode=mode; persist(); } });
-function setView(next){ commitEditor(); view=next; document.body.dataset.view=next; document.querySelectorAll('.view-tab').forEach(tab=>{ const active=tab.dataset.view===next; tab.classList.toggle('active',active); tab.setAttribute('aria-selected',String(active)); }); if(next==='calendar'){ els.breadcrumb.textContent='Календарь'; calendar.render(); } else render(); }
-document.querySelector('.view-tabs').onclick=e=>{ const tab=e.target.closest('[data-view]'); if(tab&&tab.dataset.view!==view) setView(tab.dataset.view); };
+const calendar=createCalendar({ root:$('#calendarView'), getNotes:()=>state.notes, getFolders:()=>state.folders, openTask, toggleTask:toggleCalendarTask, addTask:openDayTask,
+  getExpenses:()=>state.expenses, openExpenses:day=>expensesUI.open(day), getMode:()=>state.settings.calendarMode||'tasks',
+  getPeriod:()=>state.settings.expensePeriod||'month', setPeriod:value=>{ state.settings.expensePeriod=value; persist(); },
+  getBudget:()=>state.settings.expenseBudget||0, setBudget:value=>{ state.settings.expenseBudget=value; persist(); expensesUI.refresh(); calendar.render(); } });
+function setView(next){ commitEditor(); view=next; document.body.dataset.view=next; paintSections(); if(next==='calendar'){ els.breadcrumb.textContent=state.settings.calendarMode==='expenses'?'Расходы':'Календарь'; calendar.render(); } else if(next==='settings') openSettings(); else render(); }
+// Разделы. «Расходы» живут на вкладке календаря, её режим хранится в settings.calendarMode.
+function paintSections(){ const now=view!=='calendar'?view:state.settings.calendarMode==='expenses'?'expenses':'calendar'; document.querySelectorAll('[data-section]').forEach(tab=>{ const active=tab.dataset.section===now; tab.classList.toggle('active',active); if(active) tab.setAttribute('aria-current','page'); else tab.removeAttribute('aria-current'); }); }
+document.querySelector('.view-tabs').onclick=e=>{ const section=e.target.closest('[data-section]')?.dataset.section; if(!section) return; setDrawer(false);
+  if(section==='notes'){ if(view==='notes'&&isMobile&&(state.activeNote||inTrash())){ if(inTrash()) state.activeFolder=state.folders[0].id; state.activeNote=null; render(); persist(); } else if(view!=='notes') setView('notes'); return; } // на телефоне повторное нажатие ведёт к списку
+  state.settings.calendarMode=section==='expenses'?'expenses':'tasks'; setView('calendar'); persist(); };
+// Правка задач заметки из календаря, не открывая её. Редактор перечитает заметку при возврате в «Заметки».
+function editNoteContent(note,change){ commitEditor(); const box=document.createElement('div'); box.innerHTML=note.content||''; if(change(box)===false) return; note.content=serializeContent(box); note.updatedAt=Date.now(); edited=true; persist(); }
+function toggleCalendarTask(task){ const note=state.notes.find(n=>n.id===task.noteId); if(!note) return calendar.render();
+  editNoteContent(note,box=>{ const same=el=>el?.querySelector('[data-task-due]')?.dataset.taskDue===task.due&&el.querySelector('.task-label')?.textContent.trim()===task.label; const all=[...box.querySelectorAll('[data-task]')]; const el=same(all[task.index])?all[task.index]:all.find(same); if(!el) return false;
+    const done=!task.done, toggle=el.querySelector('[data-task-toggle]'); el.classList.toggle('done',done); toggle.innerHTML=done?CHECK_ICON:''; toggle.title=done?'Отметить как незавершённую':'Отметить как готовую'; });
+  calendar.render(); }
+// Новая задача из календаря всегда лежит в заметке: в выбранной или в «Делах», которые создаются при первой надобности.
+const dayTask={ dialog:$('#dayTaskDialog'), name:$('#dayTaskName'), date:$('#dayTaskDate'), time:$('#dayTaskTime'), note:$('#dayTaskNote') };
+function openDayTask(day){ const now=new Date(), isToday=now.toDateString()===day.toDateString();
+  dayTask.name.value=''; dayTask.date.value=`${day.getFullYear()}-${pad(day.getMonth()+1)}-${pad(day.getDate())}`; dayTask.time.value=isToday?(now.getHours()<23?`${pad(now.getHours()+1)}:00`:'23:59'):'09:00';
+  const own=state.notes.find(n=>n.id===state.settings.calendarNote)||state.notes.find(n=>n.title==='Дела');
+  dayTask.note.innerHTML=(state.notes.some(n=>n.title==='Дела')?'':'<option value="">Дела (новая заметка)</option>')+state.notes.map(n=>`<option value="${n.id}">${escapeHtml(n.title||'Без названия')}</option>`).join('');
+  dayTask.note.value=own?.id||''; dayTask.dialog.showModal(); setTimeout(()=>dayTask.name.focus(),0); }
+$('#dayTaskForm').onsubmit=e=>{ e.preventDefault(); const label=dayTask.name.value.trim(); if(!label){ dayTask.name.focus(); return; }
+  let note=state.notes.find(n=>n.id===dayTask.note.value);
+  if(!note){ note={id:newId(),folderId:state.folders[0].id,title:'Дела',content:'',updatedAt:Date.now(),pinned:false}; state.notes.unshift(note); }
+  state.settings.calendarNote=note.id;
+  editNoteContent(note,box=>{ const holder=document.createElement('div'); holder.innerHTML=taskHtml(label); const el=holder.firstChild; el.querySelector('[data-task-due]').dataset.taskDue=`${dayTask.date.value}T${dayTask.time.value||'09:00'}`; const last=[...box.children].filter(c=>c.matches('[data-task]')).at(-1); if(last) last.after(el); else { box.append(el); el.insertAdjacentHTML('afterend','<p><br></p>'); } });
+  const [y,m,d]=dayTask.date.value.split('-').map(Number); dayTask.dialog.close(); renderNoteList(); calendar.showDay(new Date(y,m-1,d)); };
+$('#dayTaskClose').onclick=$('#dayTaskCancel').onclick=()=>dayTask.dialog.close();
+dayTask.dialog.addEventListener('click',e=>{ if(e.target===dayTask.dialog) dayTask.dialog.close(); });
 function openTask(task){ if(!task) return; state.activeNote=task.noteId; const n=currentNote(); if(!n) return; state.activeFolder=n.folderId; persist(); setView('notes'); const target=[...els.editor.querySelectorAll('[data-task]')].find(t=>t.querySelector('[data-task-due]')?.dataset.taskDue===task.due && t.querySelector('.task-label')?.textContent.trim()===task.label); if(target){ target.scrollIntoView({block:'center',behavior:'smooth'}); target.classList.add('flash'); setTimeout(()=>target.classList.remove('flash'),1600); } }
 function selectNote(id) { state.activeNote=id; const n=currentNote(); state.activeFolder=n.folderId; if(view!=='notes') setView('notes'); else render(); persist(); } // без фокуса: на телефоне не выскакивает клавиатура
 function createNote() { if(view!=='notes') setView('notes'); if(inTrash()||!state.folders.some(f=>f.id===state.activeFolder)) state.activeFolder=state.folders[0].id; els.search.value=''; const note={id:newId(),folderId:state.activeFolder,title:'Без названия',content:'<p><br></p>',updatedAt:Date.now(),pinned:false}; state.notes.unshift(note); state.activeNote=note.id; render(); persist(); els.title.select(); }
@@ -274,7 +308,7 @@ function insertTasks(){ if(removeTaskAtCaret()) return; const sel=document.getSe
   if(block.tagName==='LI'&&target===block){ const ul=block.parentElement; const items=[...ul.children]; const idx=items.indexOf(block); const rest=items.slice(idx+1); block.remove(); const tail=rest.length?document.createElement(ul.tagName):null; rest.forEach(li=>tail.appendChild(li)); ul.after(...holder.childNodes, after, ...(tail?[tail]:[])); if(!ul.children.length) ul.remove(); }
   else target.replaceWith(...holder.childNodes, after);
   caretAfter(after); }
-function applyTheme() { document.documentElement.dataset.theme = state.settings.theme === 'system' ? '' : state.settings.theme; }
+function applyTheme() { document.documentElement.dataset.theme = state.settings.theme === 'system' ? '' : state.settings.theme; document.documentElement.dataset.palette = state.settings.palette || 'violet'; }
 $('#newNoteButton').onclick=createNote;
 const folderDialog=$('#folderDialog'), folderForm=$('#folderForm'), folderNameInput=$('#folderNameInput'), folderNameError=$('#folderNameError');
 let renamingFolder=null; // папка, которую переименовываем; null — создаём новую
@@ -292,14 +326,16 @@ folderForm.onsubmit=event=>{ event.preventDefault(); const name=folderNameInput.
 els.folderList.onclick=e=>{const b=e.target.closest('[data-folder]');if(b){state.activeFolder=b.dataset.folder; state.activeNote=null; els.search.value=''; /* открываем папку со списком, а не последнюю заметку */ if(view!=='notes')setView('notes');else render();persist();}};
 els.noteList.onclick=e=>{const b=e.target.closest('[data-note]');if(b)selectNote(b.dataset.note);};
 let searchTimer=0; els.search.oninput=()=>{ clearTimeout(searchTimer); searchTimer=setTimeout(render,180); }; // ищем, когда пауза в наборе, а не на каждую букву
-els.title.oninput=()=>{const n=currentNote();n.title=els.title.value;n.updatedAt=Date.now();els.breadcrumb.textContent=`${state.folders.find(f=>f.id===n.folderId)?.name} / ${n.title||'Без названия'}`;scheduleSave();renderNoteList();};
-function renderNoteList(){ if(inTrash()) return; const q=els.search.value.trim().toLowerCase(); const notes=listedNotes(q); els.noteList.innerHTML=notes.length?notes.map(n=>`<button class="nav-item ${n.id===state.activeNote?'active':''}" data-note="${n.id}">${icon(n.pinned?'starOn':'note')}<span class="nav-label">${escapeHtml(n.title||'Без названия')}${q?`<small class="nav-folder">${escapeHtml(folderName(n.folderId))}</small>`:''}</span></button>`).join(''):`<p class="muted" style="padding:8px">${q?'Ничего не найдено':'Нет заметок'}</p>`; }
+els.title.oninput=()=>{const n=currentNote();n.title=els.title.value;n.updatedAt=Date.now();els.breadcrumb.textContent=crumb(n);scheduleSave();renderNoteList();};
+function renderNoteList(){ if(inTrash()) return; const q=els.search.value.trim().toLowerCase(); const notes=listedNotes(q); els.noteList.innerHTML=notes.length?notes.map(n=>noteRow(n,q)).join(''):`<p class="muted" style="padding:8px">${q?'Ничего не найдено':'Нет заметок'}</p>`; }
 // Набор текста: раньше на каждую букву копировалась вся заметка (тормозило на длинных заметках).
 // Теперь помечаем «есть изменения», а копию делаем один раз — при сохранении, перед перерисовкой или синхронизацией.
 function commitEditor(){ if(!editorDirty) return; editorDirty=false; const n=state.notes.find(x=>x.id===editorDirtyNote); editorDirtyNote=null; if(n&&n.id===editorNoteId) n.content=serializeContent(els.editor); } // в редакторе всё ещё эта заметка — забираем текст
 els.editor.oninput=e=>{ if(e.target.closest?.('.task-edit,.task-note-edit')) return; const n=currentNote(); if(!n) return; editorDirty=true; editorDirtyNote=n.id; n.updatedAt=Date.now(); scheduleSave(); }; // поля названия/дополнения сохраняются сами при выходе
 // Телефон может «убить» свёрнутое приложение — сохраняем сразу, как только его свернули.
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden'){ clearTimeout(saveTimer); persist(); } });
+// Кнопки панели не забирают фокус у текста: на телефоне клавиатура остаётся открытой
+document.querySelector('.format-bar').addEventListener('mousedown',e=>{ if(e.target.closest('button')) e.preventDefault(); });
 document.querySelector('.format-bar').onclick=e=>{const b=e.target.closest('[data-wrap],[data-prefix]');if(b)insertFormat(b);};
 function saveEditor() { const n=currentNote(); if (!n) return; editorDirty=false; n.content=serializeContent(els.editor); n.updatedAt=Date.now(); scheduleSave(); }
 // Фото: вставка из буфера (Ctrl+V), перетаскивание файлов и кнопка на панели.
@@ -326,7 +362,6 @@ if(!isMini) (async()=>{ let changed=false; for(const note of state.notes){ if(!n
 async function openDeleteTaskDialog(task){ const name=task.querySelector('.task-label')?.textContent || 'Без названия'; const ok=await confirmDialog({ kicker:'УДАЛЕНИЕ ЗАДАЧИ', title:'Удалить задачу?', text:`Задача «${name}» будет удалена из заметки. Это действие нельзя отменить.`, okText:'Удалить задачу', cancelText:'Оставить', danger:true }); if(ok&&task.isConnected){task.remove();saveEditor();} }
 function editTaskLabel(label) { const task = label.closest('[data-task]'); if (!task || task.querySelector('.task-edit')) return; const input=document.createElement('input'); input.className='task-edit'; input.value=label.textContent.trim(); input.setAttribute('aria-label','Название задачи'); label.replaceWith(input); input.focus(); input.select(); const finish=(cancel=false)=>{ const next=document.createElement('span'); next.className='task-label'; next.dataset.taskLabel='true'; next.title='Нажмите, чтобы изменить'; next.textContent=cancel ? label.textContent : (input.value.trim() || 'Без названия'); input.replaceWith(next); saveEditor(); }; input.onkeydown=event=>{ if(event.key==='Enter'){event.preventDefault();finish();} if(event.key==='Escape'){event.preventDefault();finish(true);} }; input.onblur=()=>finish(); }
 const dueDialog=$('#taskDueDialog'), dueForm=$('#taskDueForm'), dueDateInput=$('#taskDueDate'), dueTimeInput=$('#taskDueTime'), dueTaskName=$('#taskDueName'); let dueChip=null;
-const pad=n=>String(n).padStart(2,'0');
 function openDueDialog(chip){ dueChip=chip; const task=chip.closest('[data-task]'); dueTaskName.textContent=`«${task.querySelector('.task-label')?.textContent || 'Без названия'}»`; const current=chip.dataset.taskDue; let date=current?new Date(current):null; if(!date||Number.isNaN(date.getTime())){ date=new Date(); date.setHours(date.getHours()+1,0,0,0); } dueDateInput.value=`${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}`; dueTimeInput.value=`${pad(date.getHours())}:${pad(date.getMinutes())}`; $('#clearTaskDueButton').classList.toggle('hidden',!current); dueDialog.showModal(); setTimeout(()=>dueDateInput.focus(),0); }
 function closeDueDialog(){ dueChip=null; dueDialog.close(); }
 function setDue(value){ if(dueChip?.isConnected){ dueChip.dataset.taskDue=value; refreshDueChips(); saveEditor(); } closeDueDialog(); }
@@ -339,8 +374,10 @@ function toggleTask(task){ const toggle=task.querySelector('[data-task-toggle]')
 els.editor.onclick=e=>{ const toggle=e.target.closest('[data-task-toggle]'); const remove=e.target.closest('[data-task-delete]'); const label=e.target.closest('[data-task-label]'); const due=e.target.closest('[data-task-due]'); if(toggle){ e.preventDefault(); toggleTask(toggle.closest('[data-task]')); return; } if(due){ e.preventDefault(); openDueDialog(due); return; } const more=e.target.closest('[data-task-more]'); if(more){ e.preventDefault(); toggleTaskNote(more.closest('[data-task]')); return; } const noteText=e.target.closest('[data-task-note]'); if(noteText){ e.preventDefault(); editTaskNote(noteText.closest('[data-task]')); return; } if(e.target.closest('.task-note-edit')) return; const photoBtn=e.target.closest('[data-task-photo]'); if(photoBtn){ e.preventDefault(); pickTaskPhotos(photoBtn.closest('[data-task]')); return; } const taskImg=e.target.closest('.task-photos img'); if(taskImg){ e.preventDefault(); if(taskImg.src) openViewer(taskImg); return; } if(remove){ e.preventDefault(); openDeleteTaskDialog(remove.closest('[data-task]')); return; } if(label){ e.preventDefault(); editTaskLabel(label); } };
 $('#deleteNoteButton').onclick=()=>deleteNote(currentNote());
 async function deleteNote(n){if(!n)return;const ok=await confirmDialog({ kicker:'УДАЛЕНИЕ ЗАМЕТКИ', title:'Удалить заметку?', text:`Заметка «${n.title || 'Без названия'}» переместится в корзину. Её можно восстановить в течение ${TRASH_DAYS} дней.`, okText:'В корзину', cancelText:'Оставить', danger:true });if(ok&&state.notes.includes(n)){state.notes=state.notes.filter(x=>x.id!==n.id);state.trash=[{...n,deletedAt:Date.now()},...(state.trash||[])];markDeleted('notes',n.id);if(state.activeNote===n.id)state.activeNote=null;persist();render();}}
-$('#settingsButton').onclick=()=>{els.theme.value=state.settings.theme;els.settings.showModal();};
-$('#saveSettingsButton').onclick=()=>{state.settings.theme=els.theme.value;applyTheme();persist();window.dispatchEvent(new Event('klever:theme'));};
+// Настройки — такой же раздел, как «Календарь». Тема и цвета сохраняются сразу при выборе.
+function openSettings(){ els.theme.value=state.settings.theme; const palette=$(`#paletteOptions [value="${state.settings.palette||'violet'}"]`)||$('#paletteOptions input'); palette.checked=true; els.breadcrumb.textContent='Настройки'; els.settings.scrollTop=0; }
+$('#settingsButton').onclick=()=>{ setDrawer(false); if(view!=='settings') setView('settings'); };
+els.theme.onchange=$('#paletteOptions').onchange=()=>{ state.settings.theme=els.theme.value; state.settings.palette=$('#paletteOptions :checked').value; applyTheme(); persist(); window.dispatchEvent(new Event('klever:theme')); };
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='n'){e.preventDefault();createNote();}});
 // Контекстное меню (ПКМ)
 const ICONS=Object.fromEntries(['cut','copy','paste','select','bold','italic','task','check','calendar','photo','up','down','edit','trash','open','star','plus','folder','settings'].map(name=>[name,icon(name)])); ICONS.clear=icon('close'); ICONS.notes=icon('note');
@@ -362,7 +399,7 @@ document.addEventListener('contextmenu',e=>{
   else if(noteBtn){ const n=state.notes.find(x=>x.id===noteBtn.dataset.note); if(n) items=[ {label:'Открыть',icon:ICONS.open,action:()=>selectNote(n.id)}, {label:n.pinned?'Открепить':'Закрепить наверху',icon:ICONS.star,action:()=>{n.pinned=!n.pinned;n.updatedAt=Date.now();persist();render();}}, '-', {label:'Удалить заметку',icon:ICONS.trash,danger:true,action:()=>deleteNote(n)} ]; }
   else if(folderBtn){ const folder=state.folders.find(f=>f.id===folderBtn.dataset.folder); if(folder) items=[ {label:'Открыть папку',icon:ICONS.folder,action:()=>folderBtn.click()}, {label:'Новая заметка в папке',icon:ICONS.plus,action:()=>{state.activeFolder=folder.id;createNote();}}, {label:'Переименовать',icon:ICONS.edit,action:()=>openFolderDialog(folder)}, '-', {label:'Удалить папку',icon:ICONS.trash,danger:true,action:()=>deleteFolder(folder)} ]; }
   else if(isMini||t.closest('dialog')){ items=[]; }
-  else { items=[ {label:'Новая заметка',icon:ICONS.plus,hint:'Ctrl+N',action:createNote}, {label:'Новая папка',icon:ICONS.folder,action:openFolderDialog}, '-', view==='calendar'?{label:'Перейти к заметкам',icon:ICONS.notes,action:()=>setView('notes')}:{label:'Открыть календарь',icon:ICONS.calendar,action:()=>setView('calendar')}, {label:'Настройки',icon:ICONS.settings,action:()=>$('#settingsButton').click()} ]; }
+  else { items=[ {label:'Новая заметка',icon:ICONS.plus,hint:'Ctrl+N',action:createNote}, {label:'Новая папка',icon:ICONS.folder,action:openFolderDialog}, '-', view!=='notes'?{label:'Перейти к заметкам',icon:ICONS.notes,action:()=>setView('notes')}:{label:'Открыть календарь',icon:ICONS.calendar,action:()=>setView('calendar')}, {label:'Настройки',icon:ICONS.settings,action:()=>$('#settingsButton').click()} ]; }
   showMenu(e.clientX,e.clientY,items);
 });
 const noteScroll=$('#noteScroll');
@@ -377,6 +414,13 @@ const menuButton=$('#menuButton'), sidebarEl=$('#sidebar'), drawerBackdrop=$('#d
 function setDrawer(open){ document.body.classList.toggle('drawer-open',open); menuButton.setAttribute('aria-expanded',String(open)); }
 menuButton.onclick=()=>setDrawer(!document.body.classList.contains('drawer-open'));
 drawerBackdrop.onclick=()=>setDrawer(false);
+// Телефон: пока открыта клавиатура, нижняя полоса разделов прячется. Клавиатуру узнаём по высоте страницы:
+// фокус в поле остаётся и после того, как её убрали кнопкой «Назад».
+if(isMobile){ let full=innerHeight, width=innerWidth; addEventListener('resize',()=>{ if(innerWidth!==width){ width=innerWidth; full=innerHeight; } full=Math.max(full,innerHeight); const open=innerHeight<full-150; document.documentElement.classList.toggle('keyboard-open',open); if(open) requestAnimationFrame(keepCaretVisible); }); }
+// Клавиатура сжала экран: строка с курсором должна остаться над панелью форматирования
+function keepCaretVisible(){ if(!els.editor.contains(document.activeElement)) return; const sel=document.getSelection(); let box=document.activeElement!==els.editor?document.activeElement.getBoundingClientRect():null;
+  if(!box&&sel.rangeCount){ box=sel.getRangeAt(0).getBoundingClientRect(); if(!box.height){ const node=sel.focusNode; box=(node.nodeType===1?node:node.parentElement).getBoundingClientRect(); } }
+  if(!box) return; const limit=document.querySelector('.format-bar').getBoundingClientRect().top-12; if(box.bottom>limit) noteScroll.scrollTop+=box.bottom-limit; }
 // Свайп пальцем слева направо открывает меню, справа налево — закрывает.
 if(isMobile){ let sw=null;
   document.addEventListener('touchstart',e=>{ const t=e.touches[0]; if(e.touches.length!==1||document.body.classList.contains('task-dragging')||document.querySelector('dialog[open]')||e.target.closest('input,textarea,.note-slider,[data-task-drag]')){ sw=null; return; } const open=document.body.classList.contains('drawer-open'); if(!open&&t.clientX>innerWidth*0.45){ sw=null; return; } sw={x:t.clientX,y:t.clientY,open,done:false}; },{passive:true});
@@ -385,18 +429,18 @@ if(isMobile){ let sw=null;
 sidebarEl.addEventListener('click',e=>{ if(e.target.closest('[data-note],[data-folder],.view-tab,#newNoteButton,#settingsButton')) setDrawer(false); });
 // Новая папка тоже закрывает панель, но после ввода названия
 folderForm.addEventListener('submit',()=>setDrawer(false));
-// «Назад» на телефоне закрывает по очереди: меню ПКМ → окно → боковое меню → календарь; на заметках — выход.
+// «Назад» на телефоне закрывает по очереди: меню ПКМ → окно → боковое меню → календарь, расходы или настройки; на заметках — выход.
 // Из корзины и из результатов поиска «Назад» возвращает в обычную папку, а не закрывает приложение.
 const backNav = isMobile ? initBackNavigation({ layers:[
   { isOpen:()=>!document.querySelector('.context-menu')?.hidden, close:hideMenu },
   { isOpen:()=>document.body.classList.contains('drawer-open'), close:()=>setDrawer(false) },
-  { isOpen:()=>view==='calendar', close:()=>setView('notes') },
+  { isOpen:()=>view!=='notes', close:()=>setView('notes') },
   { isOpen:()=>view==='notes'&&!inTrash()&&Boolean(currentNote()), close:()=>{ state.activeNote=null; persist(); render(); } }, // из заметки — к списку папки
   { isOpen:()=>view==='notes'&&inTrash(), close:()=>{ state.activeFolder=state.folders.find(f=>f.id==='notes')?.id||state.folders[0].id; state.activeNote=null; persist(); render(); } },
   { isOpen:()=>view==='notes'&&Boolean(els.search.value.trim()), close:()=>{ els.search.value=''; render(); } },
 ] }) : null;
 // Слои «корзина» и «поиск» меняются без смены классов — сообщаем об этом кнопке «Назад» сами.
-const baseRender2=render; render=function(){ baseRender2(); backNav?.sync(); };
+const baseRender2=render; render=function(){ baseRender2(); if(view==='settings') els.breadcrumb.textContent='Настройки'; backNav?.sync(); };
 // Незавершённые задачи со сроком из всех заметок — для точек на больших часах
 function dueTasks(){ const out=[]; for(const n of state.notes){ if(!/data-task-due="\d/.test(n.content||'')) continue; const box=document.createElement('div'); box.innerHTML=n.id===state.activeNote&&view==='notes'?els.editor.innerHTML:n.content; box.querySelectorAll('[data-task]:not(.done)').forEach(t=>{ const due=t.querySelector('[data-task-due]')?.dataset.taskDue; if(!due) return; out.push({ noteId:n.id, due, label:t.querySelector('.task-label')?.textContent.trim()||'Без названия', date:new Date(due) }); }); } return out; }
 // Синхронизация по Wi-Fi: ПК — сервер, телефон — клиент
@@ -422,13 +466,13 @@ if(!isMini) initSync({ mobile:isMobile, settings:state.settings, mount:$('#repor
     else if(editing&&currentNote()&&currentNote().content===before) renderNoteList(); // не сбиваем набор текста
     else render(); },
   refreshImages:()=>{ if(currentNote()) hydrateImages(els.editor); } });
-// Напоминания о сроках задач (настройка — в окне «Настройки»)
+// Напоминания о сроках задач (настройка — в разделе «Настройки»)
 if(!isMini) initReminders({ settings:state.settings, getNotes:()=>state.notes, save:persist, mount:$('#appVersionText').closest('.update-settings') });
 // Виджет «Ближайшие задачи» на главном экране телефона
 if(!isMini) initWidget({ getNotes:()=>state.notes });
 // Расходы: зелёная карточка над часами
 var expensesUI=createExpenses({ mount:$('#clock'), getExpenses:()=>state.expenses, beforeOpen:()=>setDrawer(false),
-  getBudget:()=>state.settings.expenseBudget||0, setBudget:value=>{ state.settings.expenseBudget=value; persist(); if(view==='calendar') calendar.render(); },
+  getBudget:()=>state.settings.expenseBudget||0, openMonth:date=>{ state.settings.calendarMode='expenses'; calendar.showExpenses(date); setView('calendar'); persist(); },
   add:item=>{ state.expenses.push(item); persist(); expensesUI.refresh(); if(view==='calendar') calendar.render(); },
   remove:item=>{ state.expenses=state.expenses.filter(e=>e!==item); markDeleted('expenses',item.id); persist(); expensesUI.refresh(); if(view==='calendar') calendar.render(); } });
 applyTheme();
@@ -443,7 +487,7 @@ function startMini(){
   const showNote=note=>{ editorDirty=false; const old=state.notes.find(n=>n.id===note.id); if(old) Object.assign(old,note); else state.notes.unshift(note); state.activeNote=note.id; state.activeFolder=note.folderId; render(); };
   state.activeNote=state.settings.mini?.note||null; const first=currentNote(); if(first) state.activeFolder=first.folderId;
   setView('notes');
-  miniLink=initMiniWindow({ getNote:currentNote, showNote, setTheme:theme=>{ state.settings.theme=theme; applyTheme(); }, flush:()=>{ clearTimeout(saveTimer); persist(); }, onSaved:showSaved });
+  miniLink=initMiniWindow({ getNote:currentNote, showNote, setTheme:(theme,palette)=>{ state.settings.theme=theme; state.settings.palette=palette; applyTheme(); }, flush:()=>{ clearTimeout(saveTimer); persist(); }, onSaved:showSaved });
 }
 function startMiniHost(){
   window.addEventListener('blur',()=>{ if(editorDirty){ clearTimeout(saveTimer); persist(); } }); // перешли в маленькое окно — оно уже должно видеть набранное

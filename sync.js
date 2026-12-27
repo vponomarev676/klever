@@ -70,7 +70,7 @@ const esc = text => String(text ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', 
  * @param applyData     (data) => void — принять объединённые данные
  * @param refreshImages () => void — перерисовать фото после загрузки
  * @param save          () => void — сохранить настройки
- * @param mount         куда вставить раздел в окне настроек
+ * @param mount         куда вставить блок в разделе «Настройки»
  */
 export function initSync({ mobile, settings, getData, applyData, refreshImages, save, mount }) {
   const box = document.createElement('div');
@@ -267,7 +267,7 @@ function initServer(box, { settings, getData, applyData, refreshImages, save }) 
   async function stop() { info = null; for (const wake of [...waiters]) wake(); try { (await api()).invoke('lan_sync_stop'); } catch {} draw(); }
 
   // «На связи / не в сети» меняется со временем — обновляем значок и список.
-  setInterval(() => { paintChip(); if (box.closest('dialog')?.open && !box.contains(document.activeElement)) draw(); }, 10000);
+  setInterval(() => { paintChip(); if (box.getClientRects().length && !box.contains(document.activeElement)) draw(); }, 10000);
 
   draw();
   if (cfg.enabled) start();

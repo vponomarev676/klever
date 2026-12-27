@@ -49,7 +49,7 @@ export function initMiniHost({ button, settings, save, getNote, currentNote, pic
     button.setAttribute('aria-label', button.title);
   };
   const setOpen = open => { hostOpen = open; mini.open = open; paint(); };
-  const show = note => { sent = stampOf(note); send('show', { note: copy(note), theme: settings.theme }); };
+  const show = note => { sent = stampOf(note); send('show', { note: copy(note), theme: settings.theme, palette: settings.palette }); };
 
   async function open(note) {
     mini.note = note.id;
@@ -90,7 +90,7 @@ export function initMiniHost({ button, settings, save, getNote, currentNote, pic
     if (!note) send('close', { discard: true });
     else if (stampOf(note) !== sent) { sent = stampOf(note); send('update', { note: copy(note) }); }
   });
-  window.addEventListener('klever:theme', () => { if (hostOpen) send('update', { theme: settings.theme }); });
+  window.addEventListener('klever:theme', () => { if (hostOpen) send('update', { theme: settings.theme, palette: settings.palette }); });
 
   delete settings.topmost; // раньше поверх окон закреплялась вся программа
   const last = getNote(mini.note);
@@ -125,7 +125,7 @@ export function initMiniWindow({ getNote, showNote, setTheme, flush, onSaved }) 
   channel.addEventListener('message', async ({ data }) => {
     if (data.type === 'show' || data.type === 'update') {
       if (data.type === 'show') flush(); // дописываем прежнюю заметку
-      if (data.theme) setTheme(data.theme);
+      if (data.theme) setTheme(data.theme, data.palette);
       if (data.note && stampOf(data.note) !== stampOf(getNote())) { known = stampOf(data.note); showNote(data.note); }
       else if (data.note) known = stampOf(data.note);
     }

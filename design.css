@@ -1,0 +1,482 @@
+/* Новый вид Клевера (тестовая ветка). Подключается после styles.css и меняет компоновку и цвета.
+   Разделы — фиолетовая полоса, рядом список заметок, справа сама заметка на чистом листе.
+   :root:root — чтобы правила были сильнее старых с [data-platform] и [data-theme].
+   Маленькое окно (data-window="mini") берёт отсюда только цвета. */
+
+/* ---- Цвета ---- */
+:root, :root[data-theme="light"] {
+  --brand:#5b46d8; --on-brand:#fff; --rail-idle:#ddd7ff; --rail-hover:#6d59e3; --rail-hover-text:#fff; --tab-bg:#fff; --tab-text:#4c38c4;
+  --paper:#fff; --list:#f3f1f8; --raise:#fff; --line:#e3dfed;
+  --bg:#fff; --panel:#fff; --soft:#efecf6; --text:#1e1a2b; --muted:#696379; --border:#dcd7e8;
+  --accent:#5b46d8; --accent-text:#4c38c4; --accent-soft:#e9e4ff; --danger:#c0394c; --danger-soft:#fbe8eb;
+  /* Категории расходов: соседние цвета различимы и при дальтонизме */
+  --cat-food:#008a17; --cat-transport:#257de0; --cat-shop:#f2a600; --cat-fun:#c2377f; --cat-home:#6a4ce2; --cat-other:#8b8798;
+  --green:#1a7f4b; --green-soft:#e2f3ea; --green-line:#a5d6bd; --warn:#96600a; --shadow:0 12px 40px rgba(38,26,84,.18);
+}
+@media (prefers-color-scheme:dark) { :root:not([data-theme="light"]) {
+  --brand:#4a37b8; --rail-idle:#cbc3f7; --rail-hover:#5a47c9;
+  --paper:#17151e; --list:#1f1c29; --raise:#2a2637; --line:#2f2b3d;
+  --bg:#17151e; --panel:#23202e; --soft:#2c2839; --text:#edeaf5; --muted:#a49db8; --border:#3a3549;
+  --accent:#6f5de6; --accent-text:#b7abff; --accent-soft:#332b5c; --danger:#f08a98; --danger-soft:#43242d;
+  --cat-food:#0aac23; --cat-transport:#338ced; --cat-shop:#d28e05; --cat-fun:#e24d8b; --cat-home:#9887ef; --cat-other:#8f899f;
+  --green:#5cc98f; --green-soft:#1f3a2d; --green-line:#32614a; --warn:#eab04f; --shadow:0 12px 40px rgba(0,0,0,.45);
+} }
+:root[data-theme="dark"] {
+  --brand:#4a37b8; --rail-idle:#cbc3f7; --rail-hover:#5a47c9;
+  --paper:#17151e; --list:#1f1c29; --raise:#2a2637; --line:#2f2b3d;
+  --bg:#17151e; --panel:#23202e; --soft:#2c2839; --text:#edeaf5; --muted:#a49db8; --border:#3a3549;
+  --accent:#6f5de6; --accent-text:#b7abff; --accent-soft:#332b5c; --danger:#f08a98; --danger-soft:#43242d;
+  --cat-food:#0aac23; --cat-transport:#338ced; --cat-shop:#d28e05; --cat-fun:#e24d8b; --cat-home:#9887ef; --cat-other:#8f899f;
+  --green:#5cc98f; --green-soft:#1f3a2d; --green-line:#32614a; --warn:#eab04f; --shadow:0 12px 40px rgba(0,0,0,.45);
+}
+:root { font-family:"Segoe UI Variable Text","Segoe UI",Roboto,Arial,sans-serif; }
+
+/* ---- Полоса разделов ---- */
+.rail { display:none; }
+:root:root:not([data-window="mini"]) {
+  .app-shell { display:grid; grid-template-columns:76px 290px minmax(0,1fr); height:100vh; background:var(--paper); box-shadow:none; }
+  .rail { display:flex; flex-direction:column; align-items:stretch; gap:4px; padding:16px 8px 12px; background:var(--brand); }
+  .brand-mark { width:auto; height:38px; margin-bottom:14px; background:none; box-shadow:none; color:var(--on-brand); .icon { width:34px; height:34px; } }
+  .view-tabs { flex:1; display:flex; flex-direction:column; gap:4px; margin:0; padding:0; border:0; background:none; }
+  .view-tab { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-height:56px; padding:6px 0; border:0; border-radius:10px; background:none; color:var(--rail-idle); box-shadow:none; font-size:11px; font-weight:500; line-height:1.2;
+    svg { width:22px; height:22px; }
+    &:hover { background:var(--rail-hover); color:var(--rail-hover-text); }
+    &.active { background:var(--tab-bg); color:var(--tab-text); font-weight:600; }
+    &:focus-visible { outline:2px solid var(--on-brand); outline-offset:-4px; }
+    &.active:focus-visible { outline-color:var(--brand); }
+  }
+}
+
+/* ---- Список заметок ---- */
+:root:root:root:not([data-window="mini"]) {
+  .sidebar { gap:0; padding:16px 0 0; background:var(--list); border-right:1px solid var(--line); }
+  .list-top { display:flex; gap:8px; padding:0 12px 6px; }
+  .search-box { flex:1; min-width:0; height:38px; margin:0; padding:0 10px; border:1px solid var(--border); border-radius:8px; background:var(--raise); color:var(--muted);
+    &:focus-within { border-color:var(--accent); outline:1px solid var(--accent); }
+    input { width:100%; padding:0; }
+  }
+  .list-top .new-note { flex:0 0 38px; width:38px; height:38px; padding:0; border-radius:8px; .icon { margin:0; width:20px; height:20px; } }
+  .sidebar-heading { padding:10px 12px 2px 16px; color:var(--muted); font-size:13px; font-weight:600; letter-spacing:0; }
+  .folder-list { flex-direction:row; flex-wrap:wrap; align-content:flex-start; gap:6px; min-height:36px; max-height:112px; margin:0; padding:3px 12px 6px; }
+  .folder-list .nav-item { width:auto; max-width:100%; gap:6px; min-height:30px; padding:3px 10px; border:1px solid var(--border); border-radius:8px; background:none; font-size:13px;
+    .icon { display:none; }
+    .muted { font-size:12px; font-variant-numeric:tabular-nums; }
+    &:hover { border-color:var(--accent); background:none; }
+    &.active { border-color:var(--accent); background:var(--accent-soft); color:var(--accent-text); font-weight:600; .muted { color:inherit; } }
+  }
+  .note-list { gap:0; margin:0; padding:4px 0 8px; border-top:1px solid var(--line); }
+  .notes-heading { padding-bottom:8px; }
+  .note-list > .muted { margin:0; padding:12px 16px !important; color:var(--muted); font-size:13px; }
+  .note-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 8px; padding:10px 14px 10px 13px; border-left:3px solid transparent; border-radius:0; color:var(--text);
+    .nav-label { font-size:14.5px; font-weight:600; }
+    > .icon { width:14px; height:14px; align-self:center; color:var(--accent-text); }
+    &:hover { background:var(--soft); }
+    &.active { border-left-color:var(--accent); background:var(--raise); color:var(--text); }
+  }
+  .note-row-sub { grid-column:1 / -1; overflow:hidden; text-overflow:ellipsis; color:var(--muted); font-size:12.5px; font-weight:400; time { margin-right:8px; color:var(--text); opacity:.75; font-variant-numeric:tabular-nums; } }
+  .nav-item:active { transform:none; }
+  .nav-item:focus-visible, .plain-button:focus-visible, .note-card:focus-visible, .calendar-day:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+
+  /* Низ колонки: расходы и время */
+  .expense-card { grid-template-columns:minmax(0,1fr) 32px; gap:0 10px; margin:0; padding:10px 12px 10px 16px; border:0; border-top:1px solid var(--line); border-radius:0; background:none; box-shadow:none; &:hover { background:var(--soft); } &:active { transform:none; } }
+  .expense-card-icon { display:none; }
+  .expense-card-text { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:baseline; gap:1px 8px; }
+  .expense-card-label { color:var(--text); font-size:13px; font-weight:500; letter-spacing:0; text-transform:none; }
+  .expense-card-sum { font-size:15px; font-weight:650; letter-spacing:0; }
+  .expense-card-month { grid-column:1 / -1; font-size:12px; }
+  .expense-card-add { width:32px; height:32px; border-radius:8px; }
+  .expense-card .budget-bar { left:0; right:0; bottom:0; height:3px; border-radius:0; }
+  .clock, .expense-card + .clock { gap:10px; margin:0; padding:9px 16px 12px; border:0; border-top:1px solid var(--line); border-radius:0; background:none; &:hover { background:var(--soft); } &:active { transform:none; } }
+  .clock .clock-face { width:40px; height:40px; flex-basis:40px; }
+  .clock-rim { fill:var(--raise); stroke:var(--border); }
+  .clock-text { flex:1; flex-direction:row; align-items:baseline; justify-content:space-between; gap:8px; }
+  .clock-time { font-size:17px; font-weight:650; letter-spacing:0; }
+  .clock-date { font-size:12.5px; }
+}
+
+/* ---- Заметка ---- */
+:root:root:root:root:not([data-window="mini"]) {
+  .workspace { background:var(--paper); }
+  .toolbar { height:48px; padding:0 136px 0 32px; border:0; background:none; }
+  .breadcrumb { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12.5px; }
+  .window-controls { top:10px; right:10px; gap:2px; button { width:34px; height:28px; border-radius:6px; background:none; &:hover { background:var(--soft); } &.close-window:hover { background:#c93a4c; color:#fff; } } }
+  #pinWindowButton { border-color:transparent; background:none; color:var(--muted); &:hover { background:var(--soft); color:var(--text); } &.active { background:var(--accent); color:#fff; } }
+
+  .note-scroll .editor-wrap { display:flex; flex-direction:column; width:min(760px,calc(100% - 64px)); min-height:calc(100% - 20px); margin:20px auto 0; }
+  .editor-wrap.hidden { display:none; }
+  .note-title-row { align-items:flex-start; }
+  .note-title { padding:0 0 10px; border-radius:0; font-family:"Segoe UI Variable Display","Segoe UI",Roboto,sans-serif; font-size:32px; font-weight:650; letter-spacing:-.4px; }
+  .delete-note-button { width:36px; height:36px; margin:3px 0 0; border:0; border-radius:8px; background:none; color:var(--muted); opacity:1; &:hover { background:var(--danger-soft); color:var(--danger); } }
+  .note-scroll .editor { flex:1 0 auto; min-height:240px; margin:0; padding:6px 0 28px; border:0; border-radius:0; background:none; box-shadow:none; font-size:16px; line-height:1.65; }
+  .editor blockquote { margin:12px 0; padding:2px 0 2px 16px; border-left:3px solid var(--accent); color:var(--text); }
+  .editor img { box-shadow:none; border-radius:8px; }
+
+  .note-scroll { scroll-padding-bottom:80px; } /* набираемая строка не прячется под панелью */
+  /* Панель форматирования внизу: на телефоне она оказывается прямо над клавиатурой */
+  .note-scroll .format-bar { order:3; position:sticky; top:auto; bottom:16px; align-self:center; gap:4px; margin-top:auto; padding:4px; border:1px solid var(--border); border-radius:12px; background:var(--raise); box-shadow:var(--shadow); }
+  .format-bar button { width:36px; height:34px; border-radius:8px; color:var(--text); &:hover { background:var(--accent-soft); color:var(--accent-text); } }
+  .format-bar .heading-button { width:auto; padding:0 10px 0 8px; }
+  .format-divider { opacity:.35; }
+
+  .task-check { border-color:var(--muted); border-radius:5px; }
+  .task.done .task-check { border-color:var(--accent); background:var(--accent); }
+  .task-due.has-date { background:var(--accent-soft); color:var(--accent-text); }
+  .task-due.overdue { background:var(--danger-soft); color:var(--danger); }
+  .task.done .task-due.has-date { background:none; color:var(--muted); }
+  .task-delete:hover { background:var(--danger-soft); color:var(--danger); }
+  .task-note { border-left:0; border-radius:8px; }
+  .slider-track { width:6px; background:none; }
+  .note-slider:is(:hover,.dragging) .slider-track { width:10px; background:var(--soft); }
+  .slider-thumb { background:color-mix(in srgb, var(--muted) 45%, transparent); }
+  .note-slider:is(:hover,.dragging) .slider-thumb { background:var(--accent); }
+  .slider-mark.mark-heading { width:12px; height:3px; background:var(--accent-text); box-shadow:none; }
+  .slider-mark.mark-task { background-color:var(--accent-text); background-clip:padding-box; &.is-done { background-color:var(--muted); } }
+  .slider-tip { border-color:var(--border); background:var(--panel); box-shadow:var(--shadow); }
+  .note-slider { top:56px; bottom:16px; right:6px; }
+
+  /* Открытая папка */
+  .folder-overview { width:min(980px,calc(100% - 64px)); margin:20px auto 40px; }
+  .overview-head { margin-bottom:20px; h2 { font-size:28px; font-weight:650; letter-spacing:-.4px; } }
+  .note-cards { grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); }
+  .note-card { min-height:120px; padding:14px; border:1px solid var(--line); border-radius:10px; background:var(--list); &:hover { border-color:var(--accent); transform:none; } }
+  .note-card-title { font-size:15.5px; font-weight:600; }
+  .note-card-pin, .note-card-folder { color:var(--accent-text); }
+
+  /* Календарь */
+  .calendar-view { flex:1; min-height:0; overflow:hidden auto; }
+  .calendar-page, .money { max-width:1080px; padding:8px 32px 40px; }
+  .calendar-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; min-height:36px; margin-bottom:16px; }
+  .calendar-title { margin:0; font-size:26px; font-weight:650; letter-spacing:-.4px; }
+  .calendar-nav { display:flex; align-items:center; gap:6px; .expense-add { white-space:nowrap; } }
+  .calendar-body { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:24px; align-items:start; }
+  .calendar-weekdays, .calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; }
+  .calendar-weekdays { padding-bottom:6px; color:var(--muted); font-size:13px; span { padding-left:9px; } }
+  .calendar-grid { grid-auto-rows:clamp(100px, calc((100vh - 190px) / var(--weeks,6) - 6px), 124px); }
+  /* День — такая же карточка, как у заметок; выбранный выделен, как выбранная папка */
+  .calendar-day { display:flex; flex-direction:column; gap:4px; min-width:0; padding:4px; border:1px solid var(--line); border-radius:10px; background:var(--list); color:var(--text); text-align:left; overflow:hidden;
+    &:hover { border-color:var(--accent); }
+    &.outside { border-color:transparent; background:none; .calendar-num { color:var(--muted); font-weight:400; } &:hover { border-color:var(--border); } }
+    &.weekend .calendar-num { color:var(--muted); }
+    &.selected { border-color:var(--accent); background:var(--accent-soft); .calendar-num { color:var(--accent-text); } }
+    &.today .calendar-num { background:var(--accent); color:#fff; }
+  }
+  .calendar-num { display:grid; place-items:center; flex:0 0 24px; width:24px; height:24px; border-radius:50%; font-size:13px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .calendar-tasks { display:flex; flex-direction:column; gap:3px; min-width:0; }
+  .calendar-pill { padding:2px 5px; border-radius:6px; background:color-mix(in srgb, var(--tag) 24%, var(--paper)); box-shadow:inset 3px 0 0 var(--tag); padding-left:8px; color:var(--text); font-size:12px; font-weight:500; line-height:1.35; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+    /* Единственной задаче хватает места на две строки */
+    &:only-child { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; white-space:normal; overflow-wrap:anywhere; hyphens:auto; }
+    &.overdue { color:var(--danger); }
+    &.done { background:none; color:var(--muted); text-decoration:line-through; }
+  }
+  .calendar-more { padding-left:6px; color:var(--muted); font-size:12px; line-height:1.3; }
+
+  /* Карточка дня: задачи можно отмечать, цвет кружка — цвет папки */
+  .calendar-agenda { padding:16px; border-radius:16px; background:var(--soft); }
+  .day-head { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:40px; margin-bottom:12px; h3 { margin:0; font-size:16px; font-weight:650; } small { color:var(--muted); font-size:13px; } }
+  .day-add { display:grid; place-items:center; flex:0 0 40px; height:40px; padding:0; border:0; border-radius:50%; background:var(--accent); color:#fff; &:hover { background:color-mix(in srgb, var(--accent) 86%, #000); } &:focus-visible { outline:2px solid var(--accent); outline-offset:2px; } }
+  .day-progress { height:5px; margin-bottom:12px; border-radius:3px; background:var(--border); span { display:block; height:100%; border-radius:3px; background:var(--accent-text); } }
+  .day-task { display:flex; align-items:center; margin-bottom:6px; border-radius:12px; background:var(--paper);
+    &.overdue .agenda-time { color:var(--danger); }
+    &.done .agenda-label { color:var(--muted); text-decoration:line-through; }
+  }
+  .day-check { position:relative; display:grid; place-items:center; flex:0 0 22px; height:22px; margin-left:11px; padding:0; border:2px solid var(--tag); border-radius:50%; background:none; color:var(--paper);
+    &::after { content:""; position:absolute; inset:-13px; } /* по кружку легко попасть пальцем */
+    &:hover { background:color-mix(in srgb, var(--tag) 25%, transparent); }
+    &[aria-checked="true"] { background:var(--tag); }
+    &:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  }
+  .day-open { display:flex; align-items:center; gap:10px; flex:1; min-width:0; min-height:52px; padding:7px 12px 7px 14px; border:0; border-radius:0 12px 12px 0; background:none; color:var(--text); font-size:14px; text-align:left; &:hover .agenda-label { color:var(--accent-text); } &:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; } }
+  .agenda-group { margin-top:20px; h3 { display:flex; justify-content:space-between; gap:12px; margin:0 0 8px; font-size:14px; font-weight:650; small { color:var(--muted); font-size:13px; font-weight:400; font-variant-numeric:tabular-nums; } } }
+  .agenda-body { display:flex; flex-direction:column; gap:1px; min-width:0; }
+  .agenda-label { font-weight:600; overflow-wrap:anywhere; }
+  .agenda-note { color:var(--muted); font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .agenda-time { margin-left:auto; font-weight:500; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .agenda-empty { margin:0; color:var(--muted); font-size:14px; line-height:1.5; }
+
+  /* Расходы */
+  .calendar-view[data-mode="tasks"] > .money, .calendar-view[data-mode="expenses"] > .calendar-page { display:none; }
+  .money-body { display:grid; grid-template-columns:minmax(0,1fr) 270px; gap:48px; align-items:start; }
+  .money-side { padding-top:10px; }
+  .money-summary { display:flex; flex-wrap:wrap; align-items:flex-end; gap:16px 40px; }
+  .money-total { margin:0; span { display:block; color:var(--muted); font-size:13px; } b { font-size:40px; font-weight:650; line-height:1.15; letter-spacing:-1px; white-space:nowrap; } }
+  .money-facts { display:flex; flex-wrap:wrap; gap:8px 28px; margin:0 0 5px; dt { color:var(--muted); font-size:13px; } dd { margin:0; font-size:15px; font-weight:600; font-variant-numeric:tabular-nums; } small { color:var(--muted); font-size:13px; font-weight:400; } }
+  .money-section { margin-top:28px; h3 { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:0 0 10px; font-size:15px; font-weight:650; } h3 small { color:var(--muted); font-size:13px; font-weight:400; } }
+  .money-side .money-section:first-child { margin-top:0; }
+
+  .money-chart { display:flex; align-items:stretch; height:132px; }
+  .money-chart.week { height:172px; }
+  .money-day { position:relative; flex:1 1 0; min-width:0; display:flex; flex-direction:column; justify-content:flex-end; padding:0; border:0; border-radius:4px 4px 0 0; background:none; color:var(--muted);
+    &:hover, &:focus-visible { background:var(--soft); z-index:2; }
+    &:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+    &::before { content:""; order:1; height:1px; background:var(--border); }
+    &:is(:hover,:focus-visible)::after { content:attr(data-tip); position:absolute; bottom:calc(100% + 4px); left:50%; transform:translateX(-50%); padding:5px 9px; border:1px solid var(--border); border-radius:6px; background:var(--panel); box-shadow:var(--shadow); color:var(--text); font-size:12.5px; white-space:nowrap; pointer-events:none; }
+    &.tip-start:is(:hover,:focus-visible)::after { left:0; transform:none; }
+    &.tip-end:is(:hover,:focus-visible)::after { left:auto; right:0; transform:none; }
+  }
+  .money-track { flex:1; min-height:0; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; }
+  .money-bar { flex:none; width:calc(100% - 4px); max-width:22px; height:calc(100% * var(--part)); border-radius:4px 4px 0 0; background:var(--green); }
+  .money-chart.week .money-bar { width:60%; max-width:44px; height:calc((100% - 20px) * var(--part)); }
+  .money-day-sum { padding-bottom:3px; color:var(--text); font-size:12px; font-weight:600; line-height:17px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .money-day-num { order:2; flex:none; padding-top:5px; font-size:12px; line-height:16px; text-align:center; white-space:nowrap; font-variant-numeric:tabular-nums; span { display:block; text-transform:capitalize; } }
+  .money-donut { display:flex; flex-wrap:wrap; align-items:center; gap:16px 28px; }
+  .donut-ring { position:relative; flex:0 0 168px; svg { display:block; width:100%; }
+    p { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; margin:0; pointer-events:none; b { font-size:24px; font-weight:650; letter-spacing:-.4px; } span { color:var(--muted); font-size:12.5px; } }
+  }
+  .donut-part { fill:none; stroke:var(--cat); stroke-width:16; pointer-events:stroke; cursor:pointer; transition:opacity .15s; &.dim { opacity:.35; } }
+  .donut-legend { flex:1 1 280px; min-width:0; max-width:380px; span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    button { display:grid; grid-template-columns:12px minmax(0,1fr) auto 40px; align-items:center; gap:10px; width:100%; min-height:36px; padding:0; border:0; border-bottom:1px solid var(--line); background:none; color:var(--text); font-size:14px; text-align:left; &:last-child { border-bottom:0; } &:hover { background:var(--list); } &:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; } }
+    i { width:12px; height:12px; border-radius:4px; background:var(--cat); }
+    b { font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    small { color:var(--muted); font-size:13px; text-align:right; font-variant-numeric:tabular-nums; }
+  }
+  /* Период: выбранный выделен, как выбранная папка */
+  .money-periods { display:inline-flex; gap:2px; margin-bottom:20px; padding:3px; border-radius:10px; background:var(--soft);
+    button { min-width:84px; min-height:30px; padding:0 14px; border:1px solid transparent; border-radius:8px; background:none; color:var(--muted); font-size:13.5px; font-weight:500;
+      &:hover { color:var(--text); }
+      &.active { border-color:var(--accent); background:var(--accent-soft); color:var(--accent-text); font-weight:600; }
+      &:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+    }
+  }
+  .money-day.today .money-day-num { color:var(--text); font-weight:700; }
+
+  .money-group { margin-top:26px; h3 { display:flex; justify-content:space-between; gap:12px; margin:0; padding-bottom:7px; border-bottom:1px solid var(--border); font-size:14px; font-weight:650; span:last-child { font-variant-numeric:tabular-nums; } } }
+  .money-row { display:flex; align-items:center; gap:10px; width:100%; min-height:42px; padding:6px 0; border:0; border-bottom:1px solid var(--line); background:none; color:var(--text); font-size:14px; text-align:left;
+    &:hover { background:var(--list); }
+    &:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+    b { margin-left:auto; font-weight:500; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  }
+  .money-row-icon { display:grid; color:var(--muted); .icon { width:18px; height:18px; } }
+  .money-row-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .money-row-cat { flex:0 0 auto; color:var(--muted); font-size:13px; }
+
+  .money-budget { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:14px; input { flex:1; min-width:0; height:36px; padding:0 10px; border:1px solid var(--border); border-radius:8px; background:var(--raise); color:var(--text); font-size:15px; font-weight:600; &::placeholder { color:var(--muted); font-weight:400; } &:focus { outline:1px solid var(--accent); border-color:var(--accent); } } }
+  .money-side .budget-bar { margin-top:12px; }
+  .money-hint { margin:8px 0 0; color:var(--muted); font-size:13px; line-height:1.45; .over { color:var(--danger); font-weight:600; } }
+  .money-cat { display:grid; grid-template-columns:minmax(0,1fr) auto 38px; gap:5px 6px; padding:7px 0; font-size:14px; b { font-weight:600; font-variant-numeric:tabular-nums; } }
+  .money-cat-part { color:var(--muted); text-align:right; font-variant-numeric:tabular-nums; }
+  .money-cat-bar { grid-column:1 / -1; height:4px; border-radius:2px; background:var(--soft); span { display:block; height:100%; border-radius:2px; background:var(--green); } }
+  .money-empty { margin:10px 0; color:var(--muted); font-size:15px; }
+}
+
+/* ---- Кнопки (общие для обоих окон программы) ----
+   Главная — залитая, одна на окно. Обычная — с рамкой. Опасная — красная.
+   Два размера: --btn в окнах и шапках, --btn-s в строках и карточках. */
+:root { --btn:36px; --btn-s:32px; --btn-font:14px; --btn-font-s:13px; }
+:root[data-platform="mobile"] { --btn:46px; --btn-s:40px; --btn-font:15px; --btn-font-s:14px; }
+:root:root:root:root {
+  :where(.glass-dialog menu button, .toolbar-button, .overview-new, .expense-add, .big-clock-close, .sync-button, .expense-cat, .calendar-arrow) {
+    display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:var(--btn); padding:0 14px; border:1px solid transparent; border-radius:8px; box-shadow:none; font-size:var(--btn-font); font-weight:600; line-height:1.2;
+    &:disabled { opacity:.5; cursor:default; }
+    &.hidden, &[hidden] { display:none; }
+  }
+  :where(.glass-dialog menu button, .new-note, .toolbar-button, .expense-add, .big-clock-close, .sync-button, .expense-cat, .calendar-arrow, .icon-button):focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+  /* Главная */
+  :where(.glass-dialog menu button, .new-note, .big-clock-close, .sync-button) { --fill:var(--accent); }
+  .expense-add { --fill:#1a7f4b; }
+  .glass-dialog menu .danger-action { --fill:#c0394c; background:var(--fill) !important; &:hover { background:color-mix(in srgb, var(--fill) 86%, #000) !important; } }
+  :where(.glass-dialog menu button:not(.secondary), .new-note, .big-clock-close, .sync-button, .expense-add) { background:var(--fill); color:#fff; box-shadow:none;
+    &:hover:not(:disabled) { background:color-mix(in srgb, var(--fill) 86%, #000); }
+  }
+
+  /* Обычная */
+  :where(.glass-dialog menu .secondary, .toolbar-button, .calendar-arrow, .expense-cat) { border-color:var(--border); background:var(--raise); color:var(--text);
+    &:hover:not(:disabled) { border-color:var(--muted); background:var(--soft); color:var(--text); }
+  }
+  :where(.toolbar-button, .calendar-arrow, .expense-cat) { min-height:var(--btn-s); padding:0 11px; font-size:var(--btn-font-s); font-weight:400; }
+  .calendar-arrow { width:var(--btn-s); height:var(--btn-s); padding:0; }
+  .trash-actions { gap:6px; .toolbar-button { padding:0 8px; gap:5px; } }
+  .overview-head .toolbar-button { min-height:var(--btn); padding:0 14px; font-size:var(--btn-font); }
+  .expense-cat.active, .expense-cat.active:hover { border-color:var(--green); background:var(--green-soft); color:var(--green); }
+
+  /* Опасная без заливки: удаление из корзины, «Убрать срок» */
+  :where(.toolbar-button, .glass-dialog menu .secondary).danger-text { color:var(--danger);
+    &:hover:not(:disabled) { border-color:var(--danger); background:var(--danger-soft); color:var(--danger); }
+  }
+}
+
+/* ---- Настройки ---- */
+.settings-view { display:none; }
+body[data-view="settings"] :is(.note-scroll, .note-slider) { display:none; }
+:root:root:root {
+  body[data-view="settings"] .settings-view { display:block; flex:1; min-height:0; overflow:hidden auto; }
+  .settings-page { max-width:640px; padding:8px 32px 48px;
+    h1 { margin:0 0 20px; font-size:28px; font-weight:650; letter-spacing:-.4px; }
+    > * + .update-settings, > .setting-label:not(:nth-child(2)) { margin-top:24px; }
+    .update-settings { padding-top:20px; }
+    .setting-label :is(input,select) { padding:10px 12px; border-radius:8px; &:focus-visible { outline:2px solid var(--accent); outline-offset:1px; } }
+  }
+}
+@media (prefers-reduced-motion:no-preference) { body[data-view="settings"] .settings-page { animation:rise-in .3s cubic-bezier(.2,.8,.3,1) both; } }
+
+/* ---- Окна и меню (общие для обоих окон программы) ---- */
+:root:root:root {
+  .glass-dialog, dialog:has(.glass-dialog) { border-radius:14px; }
+  .glass-dialog { border:1px solid var(--border); background:var(--panel); backdrop-filter:none; box-shadow:none; }
+  dialog:has(.glass-dialog), dialog.glass-dialog { box-shadow:var(--shadow); }
+  dialog::backdrop { background:rgba(20,14,44,.45); backdrop-filter:none; }
+  .dialog-kicker { display:none; }
+  /* Длинное окно прокручивает сама карточка, а не <dialog>: иначе полоса съедает ширину и появляется вторая, снизу */
+  dialog:has(> .glass-dialog) { overflow:hidden; }
+  &:not([data-window="mini"]) .glass-dialog { max-height:calc(100dvh - 38px); overflow:hidden auto; }
+  .glass-dialog .dialog-title-row h2 { font-size:20px; font-weight:650; letter-spacing:-.2px; }
+  .glass-dialog .setting-label :is(input,select), .bug-dialog textarea { border-radius:8px; }
+  .palette-field { margin:16px 0 0; padding:0; border:0; legend { margin-bottom:7px; padding:0; font-size:14px; font-weight:600; } }
+  .palette-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px;
+    label { position:relative; display:flex; flex-direction:column; gap:6px; padding:6px 6px 7px; border:1px solid var(--border); border-radius:8px; font-size:13px; cursor:pointer; &:hover { border-color:var(--accent); } &:has(:checked) { border-color:var(--accent); outline:1px solid var(--accent); font-weight:600; } &:has(:focus-visible) { outline:3px solid var(--accent); } }
+    input { position:absolute; opacity:0; pointer-events:none; }
+  }
+  .palette-swatch { height:26px; border-radius:4px; box-shadow:inset 0 0 0 1px rgba(128,128,140,.3); }
+  .update-settings { padding:14px 0 0; border:0; border-top:1px solid var(--line); border-radius:0; background:none; }
+  .context-menu { padding:5px; border:1px solid var(--border); border-radius:10px; background:var(--panel); backdrop-filter:none; box-shadow:var(--shadow); }
+  .context-item { border-radius:6px; &:hover:not([disabled]), &:focus-visible { color:var(--accent-text); } &.danger, &.danger:hover { color:var(--danger); } &.danger:hover { background:var(--danger-soft); } }
+  .sync-pair b, .sync-flash { color:var(--accent-text); }
+  .sync-chip { border-color:var(--border); border-radius:8px; background:none; }
+  .sync-error, .sync-error-text { color:var(--danger) !important; }
+  .big-clock-task, .sync-device { border-radius:8px; }
+  .danger-text { color:var(--danger); }
+  .overview-head p { color:var(--muted); }
+  .expense-inputs { grid-template-columns:104px minmax(0,1fr) auto; input { padding:10px; font-size:14px; } }
+  .expense-head { grid-template-columns:auto auto minmax(0,1fr) auto; }
+  .expense-head [data-exp-next] { order:-1; }
+  .expense-head [data-exp-prev] { order:-2; }
+  .expense-head-text { padding-left:6px; text-align:left; }
+  .expense-head h2 { margin:0; font-weight:650; }
+  .expense-total { margin:16px 0 0; padding:0 0 10px; border-radius:0; background:none; b { color:var(--text); font-size:22px; font-weight:650; } }
+  .expense-list { gap:0; border-top:1px solid var(--border); }
+  .expense-item { grid-template-columns:22px minmax(0,1fr) auto 28px; padding:7px 0; border-bottom:1px solid var(--line); border-radius:0; background:none; }
+  .expense-item-icon { width:22px; height:32px; background:none; color:var(--muted); }
+  .expense-item-title { font-weight:500; }
+  .expense-item-sum { font-weight:600; }
+  .expense-empty { margin:0; padding:14px 0; text-align:left; }
+  .expense-month-link { display:inline-flex; align-items:center; gap:7px; min-height:32px; margin-top:12px; padding:0; border:0; background:none; color:var(--accent-text); font-size:14px; .icon { width:16px; height:16px; } &:hover { text-decoration:underline; } &:focus-visible { outline:2px solid var(--accent); outline-offset:2px; } }
+  .save-indicator { color:var(--accent-text); }
+}
+/* В разделе «Расходы» ссылка на него же не нужна */
+body[data-view="calendar"]:has(.calendar-view[data-mode="expenses"]) .expense-dialog .expense-month-link { display:none; }
+/* Экран с узким окном: повестка дня уходит под сетку, бюджет и категории — под список трат */
+@media (max-width:1180px) { :root:root:root:root:not([data-window="mini"]):not([data-platform="mobile"]) { .calendar-body { display:block; } .calendar-agenda { margin-top:28px; } .money-body { grid-template-columns:minmax(0,1fr) 220px; gap:32px; } } }
+@media (max-width:900px) { :root:root:root:root:not([data-window="mini"]):not([data-platform="mobile"]) { .app-shell { grid-template-columns:76px 248px minmax(0,1fr); } .calendar-page, .money { padding:8px 20px 32px; } .money-body { display:block; } .money-side .money-section:first-child { margin-top:28px; } .calendar-weekdays, .calendar-grid { gap:4px; } .format-bar .heading-button span { display:none; } .note-scroll .editor-wrap, .folder-overview { width:calc(100% - 40px); } .toolbar { padding-left:20px; } } }
+@media (max-height:800px) { :root:root:root:root:not([data-window="mini"]) { .folder-list { max-height:76px; } .note-list { min-height:120px; } } }
+
+/* ---- Телефон ---- */
+/* Пузырь в полосе разделов растягивается в пути. Имён четыре, чтобы анимация запускалась при каждой смене вкладки */
+@keyframes bubble-a { 35% { scale:1.16 .88; } 75% { scale:.97 1.03; } }
+@keyframes bubble-b { 35% { scale:1.16 .88; } 75% { scale:.97 1.03; } }
+@keyframes bubble-c { 35% { scale:1.16 .88; } 75% { scale:.97 1.03; } }
+@keyframes bubble-d { 35% { scale:1.16 .88; } 75% { scale:.97 1.03; } }
+:root:root:root:root:root[data-platform="mobile"] {
+  --bar:60px;
+  &, body { background:var(--paper) !important; }
+  .app-shell { display:block; height:100dvh; background:var(--paper); }
+  .workspace { height:calc(100dvh - var(--bar) - var(--safe-bottom)); }
+  .toolbar { height:calc(52px + var(--safe-top)); }
+
+  .rail { position:fixed; z-index:30; left:0; right:0; bottom:0; flex-direction:row; gap:4px; height:calc(var(--bar) + var(--safe-bottom)); padding:5px 8px calc(5px + var(--safe-bottom)); }
+  .brand-mark { display:none; }
+  /* Четыре вкладки одной ширины; номер выбранной — для пузыря */
+  .view-tabs { display:contents; }
+  .rail { --tab:0;
+    &:has([data-section="calendar"].active) { --tab:1; }
+    &:has([data-section="expenses"].active) { --tab:2; }
+    &:has([data-section="settings"].active) { --tab:3; }
+    /* Стеклянный пузырь под выбранным разделом: один на всю полосу, переезжает к нажатой вкладке */
+    &::before { content:""; position:absolute; top:5px; bottom:calc(5px + var(--safe-bottom)); left:8px; width:calc((100% - 28px) / 4); border-radius:999px; pointer-events:none;
+      background:linear-gradient(180deg, color-mix(in srgb, var(--on-brand) 15%, transparent), color-mix(in srgb, var(--on-brand) 9%, transparent));
+      box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--on-brand) 16%, transparent), inset 0 1px 0 rgba(255,255,255,.35), 0 2px 8px rgba(0,0,0,.14);
+      transform:translateX(calc(var(--tab) * (100% + 4px))); }
+  }
+  .view-tab { flex:1 1 0; min-width:0; position:relative; min-height:0; padding:4px 0; border-radius:999px; font-size:11.5px; gap:2px;
+    &:hover { background:none; color:var(--rail-idle); }
+    &.active { background:none; color:var(--rail-hover-text); }
+    &.active:focus-visible { outline-color:var(--on-brand); }
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    .rail::before { transition:transform .42s cubic-bezier(.3,1.35,.5,1); animation:bubble-a .42s ease-out; }
+    .rail:has([data-section="calendar"].active)::before { animation-name:bubble-b; }
+    .rail:has([data-section="expenses"].active)::before { animation-name:bubble-c; }
+    .rail:has([data-section="settings"].active)::before { animation-name:bubble-d; }
+  }
+  /* Пока открыта клавиатура, полоса разделов не занимает место */
+  &.keyboard-open { --bar:0px; --safe-bottom:0px; .rail, .overview-new { display:none; } }
+
+  .sidebar { width:min(330px,88vw); padding:calc(12px + var(--safe-top)) 0 var(--safe-bottom); background:var(--list) !important; border-right:0; box-shadow:none; }
+  .list-top .new-note { flex-basis:44px; width:44px; height:44px; }
+  .search-box { height:44px; }
+  .folder-list { max-height:150px; }
+  .folder-list .nav-item { min-height:38px; font-size:14px; }
+  .note-row { min-height:60px; .nav-label { font-size:15.5px; } }
+  .note-row-sub { font-size:13px; }
+
+  .note-scroll .editor-wrap { width:auto; min-height:calc(100% - 8px); margin:8px 16px 0; }
+  .note-title { font-size:26px; padding:4px 0 8px; }
+  .delete-note-button { width:44px; height:44px; margin:-3px -8px 0 0; }
+  .note-scroll .editor { min-height:200px; padding:4px 0 20px; }
+  .note-scroll .format-bar { bottom:8px; justify-content:flex-start; max-width:100%; }
+  .note-scroll .format-bar { gap:2px; }
+  .format-group { gap:0; }
+  .format-bar button { width:37px; height:42px; }
+  .format-bar .heading-button { width:37px; padding:0; span { display:none; } }
+  .task { border-bottom-color:var(--line); }
+
+  .folder-overview { width:auto; margin:8px 16px 90px; }
+  .overview-head { margin-bottom:12px; }
+  .overview-new { position:fixed; z-index:20; right:16px; bottom:calc(var(--bar) + var(--safe-bottom) + 16px); padding:14px 18px; border-radius:14px; box-shadow:var(--shadow); }
+  .note-cards { gap:0; margin:0 -16px; }
+  .note-card { padding:14px 16px; border:0; border-top:1px solid var(--line); border-radius:0; background:none; }
+
+  .calendar-view { height:calc(100dvh - 52px - var(--safe-top) - var(--bar) - var(--safe-bottom)); }
+  .calendar-head { gap:8px; }
+  .calendar-page .calendar-head { flex-wrap:nowrap; }
+  .calendar-page .calendar-title { font-size:22px; white-space:nowrap; }
+  .calendar-body { display:block; }
+  .calendar-weekdays, .calendar-grid { gap:4px; }
+  .calendar-weekdays span { padding:0; text-align:center; }
+  .calendar-page { display:flex; flex-direction:column; min-height:100%; }
+  .calendar-view[data-mode="expenses"] > .calendar-page { display:none; }
+  .calendar-body { flex:1; display:flex; flex-direction:column; align-items:stretch; gap:0; }
+  .calendar-grid { grid-auto-rows:46px; }
+  .calendar-day { align-items:center; gap:4px; padding:4px 0 0; border:0; border-radius:12px; background:none;
+    &.today .calendar-num { background:var(--accent-soft); color:var(--accent-text); }
+    &.selected { background:var(--accent); .calendar-num { background:none; color:#fff; } .calendar-pill, .calendar-pill.done { background:#fff; } }
+  }
+  .calendar-num { flex-basis:26px; width:26px; height:26px; font-size:14.5px; }
+  /* Вместо названий — полоски цвета папки, по одной на задачу */
+  .calendar-tasks { flex-direction:row; gap:2px; width:26px; }
+  .calendar-pill, .calendar-pill:only-child { display:block; flex:1; height:4px; padding:0; border-radius:2px; background:var(--tag); box-shadow:none; font-size:0; &.done { background:var(--tag); opacity:.4; } }
+  .calendar-more { display:none; }
+  .calendar-agenda { flex:1; margin:14px -16px 0; padding:16px 16px 24px; border-radius:24px 24px 0 0; }
+  .day-head h3 { font-size:18px; }
+  .day-open { min-height:56px; font-size:15px; }
+  .calendar-page { padding:4px 16px 0; }
+  .money { padding:4px 16px 24px; }
+  .settings-page { padding:4px 16px 32px; }
+  .money-body { display:block; }
+  .money-donut { flex-direction:column; align-items:stretch; gap:12px; }
+  .donut-ring { flex:none; width:176px; margin:0 auto; }
+  .donut-legend { flex:none; max-width:none; button { min-height:44px; font-size:15px; } }
+  .money-periods { display:flex; button { flex:1; min-width:0; min-height:40px; font-size:15px; } }
+  .expense-head h2 { font-size:16.5px; }
+  .money-total b { font-size:34px; }
+  .money-side { padding-top:4px; }
+  .money-side .money-section:first-child { margin-top:28px; }
+  .money-bar { width:calc(100% - 2px); }
+  .money-row { min-height:48px; font-size:15px; }
+  .money-budget input { height:46px; font-size:16px; }
+  .save-indicator { bottom:calc(var(--bar) + var(--safe-bottom) + 10px); }
+  dialog:has(.glass-dialog), dialog.glass-dialog, .glass-dialog { border-radius:16px 16px 0 0; }
+}
+/* Ручка перетаскивания — на полях, галочка стоит на одной линии с текстом */
+@media (min-width:901px) { :root:root:root:root:not([data-window="mini"]):not([data-platform="mobile"]) .editor > .task { margin-left:-27px; } }
+/* В папке, календаре и настройках название раздела уже стоит крупным заголовком */
+:root:not([data-platform="mobile"]):not([data-window="mini"]) :is(body:is([data-view="calendar"],[data-view="settings"]) .breadcrumb, .workspace:has(.folder-overview:not(.hidden)) .breadcrumb) { visibility:hidden; }
+/* Полосы прокрутки на ПК: тонкие, без стрелок, как ползунок в заметке.
+   scrollbar-color и scrollbar-width здесь не задавать: с ними Chromium рисует системную полосу. */
+:root:not([data-platform="mobile"]) {
+  &::-webkit-scrollbar, ::-webkit-scrollbar { width:12px; height:12px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background:none; }
+  ::-webkit-scrollbar-button { display:none; }
+  ::-webkit-scrollbar-thumb { border:3px solid transparent; border-radius:6px; background:color-mix(in srgb, var(--muted) 45%, transparent) padding-box; }
+  ::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background-color:var(--accent); }
+  .glass-dialog::-webkit-scrollbar-track { margin:10px 0; } /* не заходит на скруглённые углы */
+}

@@ -111,44 +111,6 @@ body[data-view="calendar"] .editor-wrap { display:none; }
 body:not([data-view="calendar"]) .calendar-view { display:none; }
 
 /* Календарь */
-.calendar-view { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) 260px; gap:18px; padding:22px 26px 22px; overflow:auto; }
-.calendar-main { display:flex; flex-direction:column; min-width:0; min-height:520px; }
-.calendar-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
-.calendar-title { margin:0; font-size:28px; font-weight:750; letter-spacing:-.7px; }
-.calendar-nav { display:flex; align-items:center; gap:6px; }
-.calendar-arrow { width:34px; height:32px; border:1px solid rgba(255,255,255,.2); border-radius:10px; background:rgba(255,255,255,.10); color:var(--text); font-size:20px; line-height:1; }
-.calendar-arrow:hover,.calendar-nav .toolbar-button:hover { border-color:var(--accent); color:var(--accent); }
-.calendar-nav .toolbar-button { height:32px; color:var(--text); }
-.calendar-weekdays { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; padding:0 2px 6px; color:var(--muted); font-size:11px; font-weight:700; letter-spacing:.6px; text-transform:uppercase; }
-.calendar-weekdays span { padding-left:9px; }
-.calendar-grid { flex:1; display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); grid-template-rows:repeat(6,minmax(74px,1fr)); gap:6px; }
-.calendar-day { display:flex; flex-direction:column; align-items:stretch; gap:3px; min-width:0; padding:7px; border:1px solid rgba(255,255,255,.14); border-radius:12px; background:rgba(255,255,255,.07); color:var(--text); text-align:left; overflow:hidden; }
-.calendar-day:hover { border-color:rgba(255,255,255,.32); background:rgba(255,255,255,.12); }
-.calendar-day.outside { opacity:.42; }
-.calendar-day.weekend .calendar-num { color:#e9899a; }
-.calendar-day.selected { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) inset; }
-.calendar-num { display:grid; place-items:center; width:24px; height:24px; margin-bottom:2px; border-radius:8px; font-size:13px; font-weight:700; }
-.calendar-day.today .calendar-num { color:#fff !important; background:var(--accent); box-shadow:0 2px 8px #6b5ce766; }
-.calendar-pill { display:block; padding:2px 6px; border-radius:6px; background:var(--accent-soft); color:var(--accent); font-size:11px; font-weight:600; line-height:1.35; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.calendar-pill.overdue { background:rgba(216,83,97,.18); color:#e36773; }
-.calendar-pill.done { background:transparent; color:var(--muted); text-decoration:line-through; }
-.calendar-more { padding-left:6px; color:var(--muted); font-size:11px; }
-
-.calendar-agenda { align-self:start; position:sticky; top:0; padding:18px; border:1px solid rgba(255,255,255,.18); border-radius:18px; background:rgba(255,255,255,.08); }
-.agenda-title { margin:0 0 14px; font-size:17px; font-weight:700; }
-.agenda-list { display:flex; flex-direction:column; gap:6px; }
-.agenda-item { display:flex; align-items:flex-start; gap:10px; width:100%; padding:10px; border:1px solid transparent; border-radius:12px; background:rgba(255,255,255,.07); color:var(--text); text-align:left; }
-.agenda-item:hover { border-color:var(--accent); }
-.agenda-time { flex:0 0 auto; padding:2px 7px; border-radius:7px; background:var(--accent-soft); color:var(--accent); font-size:12px; font-weight:700; }
-.agenda-body { display:flex; flex-direction:column; gap:2px; min-width:0; }
-.agenda-label { font-size:14px; font-weight:600; overflow-wrap:anywhere; }
-.agenda-note { color:var(--muted); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.agenda-item.overdue .agenda-time { background:rgba(216,83,97,.18); color:#e36773; }
-.agenda-item.done .agenda-label { color:var(--muted); text-decoration:line-through; }
-.agenda-empty { margin:0; color:var(--muted); font-size:13px; line-height:1.55; }
-@media (max-width:1100px) { .calendar-view { grid-template-columns:1fr; } .calendar-agenda { position:static; } }
-:root[data-theme="light"] .calendar-day,:root[data-theme="light"] .calendar-agenda,:root[data-theme="light"] .agenda-item,:root[data-theme="light"] .calendar-arrow { background:rgba(255,255,255,.5); border-color:rgba(255,255,255,.8); }
-:root[data-theme="light"] .calendar-day.selected { border-color:var(--accent); }
 
 /* Подсветка задачи, открытой из календаря */
 .task.flash { animation:task-flash 1.6s ease; border-radius:8px; }
@@ -355,25 +317,6 @@ body[data-view="calendar"] .note-scroll, body[data-view="calendar"] .note-slider
 :root[data-platform="mobile"] .setting-label input,:root[data-platform="mobile"] .setting-label select,:root[data-platform="mobile"] .bug-dialog textarea { font-size:16px; min-height:46px; }
 :root[data-platform="mobile"] .due-fields { grid-template-columns:1fr 1fr; }
 :root[data-platform="mobile"] .update-row { flex-wrap:wrap; }
-
-/* Календарь */
-:root[data-platform="mobile"] body[data-view="calendar"] .calendar-view { display:block; height:calc(100dvh - 56px - var(--safe-top)); padding:12px 10px calc(20px + var(--safe-bottom)); overflow-y:auto; }
-:root[data-platform="mobile"] .calendar-main { min-height:0; }
-:root[data-platform="mobile"] .calendar-title { font-size:22px; }
-:root[data-platform="mobile"] .calendar-nav .toolbar-button { padding:0 10px; }
-:root[data-platform="mobile"] .calendar-arrow { width:40px; height:36px; }
-:root[data-platform="mobile"] .calendar-weekdays { gap:3px; font-size:10px; }
-:root[data-platform="mobile"] .calendar-weekdays span { padding:0; text-align:center; }
-:root[data-platform="mobile"] .calendar-grid { grid-template-rows:repeat(6, 52px); gap:3px; }
-:root[data-platform="mobile"] .calendar-day { align-items:center; padding:4px 2px; border-radius:10px; gap:2px; }
-:root[data-platform="mobile"] .calendar-num { width:26px; height:26px; margin:0; }
-/* Вместо названий — точки, сколько задач в этот день */
-:root[data-platform="mobile"] .calendar-pill { width:6px; height:6px; padding:0; border-radius:50%; font-size:0; background:var(--accent); display:inline-block; }
-:root[data-platform="mobile"] .calendar-pill.overdue { background:#e36773; }
-:root[data-platform="mobile"] .calendar-pill.done { background:var(--muted); }
-:root[data-platform="mobile"] .calendar-more { font-size:10px; padding:0; }
-:root[data-platform="mobile"] .calendar-agenda { position:static; margin-top:14px; padding:14px; }
-:root[data-platform="mobile"] .agenda-item { min-height:52px; }
 
 /* Меню по долгому нажатию */
 :root[data-platform="mobile"] .context-item { min-height:44px; font-size:15px; }
@@ -614,7 +557,6 @@ body.task-dragging, body.task-dragging * { cursor:grabbing !important; user-sele
 .expense-dialog { width:460px; }
 .expense-head { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; align-items:center; gap:8px; }
 .expense-head-text { text-align:center; min-width:0; }
-.expense-head-text .dialog-kicker { color:var(--green); }
 .expense-head h2 { margin:2px 0 0; font-size:19px; letter-spacing:-.3px; }
 .expense-total { display:flex; align-items:baseline; justify-content:space-between; margin:16px 0 10px; padding:12px 14px; border-radius:14px; background:var(--green-soft); }
 .expense-total span { color:var(--muted); font-size:13px; font-weight:600; }
@@ -647,33 +589,6 @@ body.task-dragging, body.task-dragging * { cursor:grabbing !important; user-sele
 :root[data-platform="mobile"] .expense-inputs input { font-size:16px; }
 :root[data-platform="mobile"] .expense-list { max-height:30vh; }
 
-/* Календарь: переключатель «Задачи / Расходы» и режим расходов */
-.calendar-head-left { display:flex; align-items:center; gap:14px; flex-wrap:wrap; min-width:0; }
-.calendar-mode { display:inline-flex; padding:3px; border:1px solid rgba(255,255,255,.14); border-radius:11px; background:rgba(255,255,255,.06); }
-.calendar-mode button { padding:5px 12px; border:0; border-radius:8px; background:transparent; color:var(--muted); font:inherit; font-size:13px; font-weight:650; cursor:pointer; transition:background-color .18s ease, color .18s ease; }
-.calendar-mode button.active { background:var(--accent); color:#fff; }
-.calendar-view[data-mode="expenses"] .calendar-mode button.active { background:var(--green); }
-:root[data-theme="light"] .calendar-mode { background:rgba(255,255,255,.55); border-color:rgba(0,0,0,.08); }
-.calendar-month-sum { display:block; margin-top:2px; color:var(--green); font-size:13px; font-weight:650; letter-spacing:0; }
-.calendar-view[data-mode="expenses"] .calendar-day.has-expense { background:linear-gradient(180deg, rgba(47,191,113,calc(.06 + var(--spend) * .28)), rgba(47,191,113,calc(.03 + var(--spend) * .14))); border-color:rgba(47,191,113,calc(.2 + var(--spend) * .5)); }
-.calendar-view[data-mode="expenses"] .calendar-day.selected { border-color:var(--green); box-shadow:0 0 0 1px var(--green) inset; }
-.calendar-view[data-mode="expenses"] .calendar-day.today .calendar-num { background:var(--green); box-shadow:0 2px 8px rgba(47,191,113,.4); }
-.calendar-pill.expense { background:var(--green-soft); color:var(--green); font-weight:750; font-variant-numeric:tabular-nums; }
-.calendar-pill .pill-short { display:none; }
-.calendar-view[data-mode="expenses"] .dialog-kicker { color:var(--green); }
-.agenda-expense-total { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px; padding:10px 12px; border-radius:12px; background:var(--green-soft); }
-.agenda-expense-total span { color:var(--muted); font-size:13px; }
-.agenda-expense-total b { color:var(--green); font-size:20px; }
-.agenda-item.expense { display:grid; grid-template-columns:24px minmax(0,1fr) auto; align-items:center; gap:8px; cursor:default; }
-.agenda-icon { font-size:16px; }
-.agenda-amount { font-variant-numeric:tabular-nums; white-space:nowrap; }
-.agenda-add-expense { width:100%; margin-top:10px; padding:10px; border:1px dashed var(--green-line); border-radius:12px; background:transparent; color:var(--green); font:inherit; font-weight:700; cursor:pointer; transition:background-color .15s ease; }
-.agenda-add-expense:hover { background:var(--green-soft); }
-:root[data-platform="mobile"] .calendar-view[data-mode="expenses"] .calendar-pill.expense { width:auto; height:auto; padding:1px 3px; border-radius:5px; font-size:9.5px; background:transparent; display:block; }
-:root[data-platform="mobile"] .calendar-pill .pill-full { display:none; }
-:root[data-platform="mobile"] .calendar-pill .pill-short { display:inline; }
-:root[data-platform="mobile"] .calendar-head { flex-wrap:wrap; }
-:root[data-platform="mobile"] .calendar-head-left { gap:10px; }
 
 /* ---- Поиск по всем папкам и корзина ---- */
 .nav-label .nav-folder { display:block; color:var(--muted); font-size:11px; font-weight:500; overflow:hidden; text-overflow:ellipsis; }
@@ -688,40 +603,13 @@ body.task-dragging, body.task-dragging * { cursor:grabbing !important; user-sele
 /* ---- Настройки: напоминания ---- */
 .setting-hint { color:var(--muted); font-size:12px; font-weight:400; }
 
-/* ---- Расходы: бюджет и статистика ---- */
+/* ---- Расходы: полоска бюджета ---- */
 .expense-card { position:relative; overflow:hidden; }
 .budget-bar { display:block; height:6px; border-radius:999px; background:rgba(128,128,140,.25); overflow:hidden; }
 .expense-card .budget-bar { position:absolute; left:12px; right:12px; bottom:6px; height:4px; }
 .budget-bar > span { display:block; height:100%; border-radius:inherit; background:var(--green); transition:width .4s cubic-bezier(.2,.8,.3,1); }
 .budget-bar.near > span { background:#f0a640; }
 .budget-bar.over > span { background:#e36773; }
-.expense-stats-link { display:block; width:100%; margin-top:10px; padding:9px 12px; border:1px solid var(--green-line); border-radius:12px; background:transparent; color:var(--green); font:inherit; font-size:13.5px; font-weight:650; cursor:pointer; transition:background-color .15s ease; }
-.expense-stats-link:hover { background:var(--green-soft); }
-.stats-facts { display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:8px; margin-bottom:10px; }
-.stats-facts > div { display:flex; flex-direction:column; gap:2px; padding:10px 12px; border-radius:12px; background:var(--soft); }
-.stats-facts span { color:var(--muted); font-size:11.5px; }
-.stats-facts b { font-size:15px; font-variant-numeric:tabular-nums; }
-.stats-compare { margin:0 0 10px; font-size:13px; font-weight:600; }
-.stats-compare.down { color:var(--green); }
-.stats-compare.up { color:#f0a640; }
-.stats-budget { display:flex; flex-direction:column; gap:8px; margin-bottom:12px; padding:12px; border-radius:14px; background:var(--soft); }
-.stats-budget-row { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:13.5px; font-weight:600; }
-.stats-budget-edit { display:inline-flex; align-items:center; gap:6px; color:var(--muted); }
-.stats-budget-edit input { width:110px; padding:7px 10px; border:1px solid var(--border); border-radius:9px; background:var(--panel); color:var(--text); font:inherit; font-weight:700; text-align:right; }
-.stats-budget-edit input:focus { outline:2px solid var(--green-line); border-color:var(--green); }
-.stats-budget-left { color:var(--muted); font-size:12.5px; }
-.stats-budget-left.over { color:#e36773; font-weight:650; }
-.stats-cats { display:flex; flex-direction:column; gap:8px; max-height:32vh; overflow-y:auto; }
-.stats-cat { display:grid; grid-template-columns:30px minmax(0,1fr) 38px; align-items:center; gap:10px; animation:rise-in .3s ease backwards; }
-.stats-cat-icon { display:grid; place-items:center; width:30px; height:30px; border-radius:9px; background:var(--green-soft); }
-.stats-cat-body { display:flex; flex-direction:column; gap:4px; min-width:0; }
-.stats-cat-top { display:flex; justify-content:space-between; gap:8px; font-size:13.5px; }
-.stats-cat-top b { font-variant-numeric:tabular-nums; }
-.stats-cat-bar { display:block; height:6px; border-radius:999px; background:rgba(128,128,140,.18); overflow:hidden; }
-.stats-cat-bar > span { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg, #2fbf71, #5fd896); animation:bar-grow .6s cubic-bezier(.2,.8,.3,1) backwards; transform-origin:left; }
-.stats-cat-part { color:var(--muted); font-size:12px; text-align:right; font-variant-numeric:tabular-nums; }
-@keyframes bar-grow { from { transform:scaleX(0); } to { transform:none; } }
-@media (prefers-reduced-motion: reduce) { .stats-cat-bar > span, .stats-cat { animation:none; } }
 
 /* ---- Оптимизация: меньше тяжёлых эффектов, которые пересчитываются на каждом кадре ---- */
 /* Окно на ПК уже размыто системой (акрил), а под этими слоями — плавный градиент: размытие давало ноль
@@ -739,8 +627,8 @@ body.task-dragging, body.task-dragging * { cursor:grabbing !important; user-sele
 :root[data-platform="mobile"] dialog::backdrop { backdrop-filter:none; background:rgba(8,8,14,.55); }
 :root[data-platform="mobile"] .image-viewer::backdrop { backdrop-filter:none; background:rgba(8,8,14,.88); }
 /* Длинные списки: браузер не рисует то, что за краем экрана */
-.note-card, .expense-item, .agenda-item { content-visibility:auto; contain-intrinsic-size:auto 120px; }
-.expense-item, .agenda-item { contain-intrinsic-size:auto 52px; }
+.note-card, .expense-item { content-visibility:auto; contain-intrinsic-size:auto 120px; }
+.expense-item { contain-intrinsic-size:auto 52px; }
 
 /* ---- Панель форматирования: группы, единые иконки, живой статус сохранения ---- */
 .format-bar { gap:6px; padding:5px; }
@@ -773,10 +661,9 @@ body.task-dragging, body.task-dragging * { cursor:grabbing !important; user-sele
 .task-delete { display:grid; place-items:center; padding:0; }
 .task-more svg { width:16px; height:16px; }
 .note-card-meta > span { display:inline-flex; align-items:center; gap:4px; }
-.expense-cat > span,.agenda-icon { display:inline-grid; place-items:center; }
+.expense-cat > span { display:inline-grid; place-items:center; }
 .expense-cat .icon { width:17px; height:17px; }
-.agenda-icon,.expense-item-icon,.stats-cat-icon { color:var(--green); }
-.stats-compare .icon { margin-right:4px; }
+.expense-item-icon { color:var(--green); }
 :root[data-platform="mobile"] .task-check .icon { width:18px; height:18px; }
 :root[data-platform="mobile"] .icon-button .icon,:root[data-platform="mobile"] .plain-button .icon,:root[data-platform="mobile"] .nav-item > .icon { width:20px; height:20px; }
 
@@ -785,7 +672,7 @@ body.task-dragging, body.task-dragging * { cursor:grabbing !important; user-sele
 .sidebar > * { flex-shrink:0; }
 .sidebar > .folder-list,:root[data-platform="mobile"] .sidebar > .folder-list { flex:0 1 auto; max-height:30%; min-height:76px; margin-top:-6px; overflow:hidden auto; }
 .sidebar > .note-list,:root[data-platform="mobile"] .sidebar > .note-list { flex:1 1 0; min-height:152px; margin-top:-6px; overflow:hidden auto; }
-.folder-list,.note-list { overscroll-behavior:contain; scrollbar-width:thin; }
+.folder-list,.note-list { overscroll-behavior:contain; }
 .folder-list > *,.note-list > * { flex-shrink:0; }
 /* Телефон: списки могут сжиматься сильнее; если экран совсем мал, до часов можно долистать */
 :root[data-platform="mobile"] .sidebar { overflow:hidden auto; }

@@ -14,17 +14,21 @@ val tauriProperties = Properties().apply {
     }
 }
 
+// Тестовая сборка (scripts/test-build.ps1): отдельное приложение «Клевер Тест» со своими данными.
+val kleverTest = System.getenv("KLEVER_TEST") == "1"
+
 android {
     compileSdk = 37
     namespace = "com.klever.notes"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
-        applicationId = "com.klever.notes"
+        applicationId = if (kleverTest) "com.klever.notes.test" else "com.klever.notes"
         minSdk = 24
         targetSdk = 37
-        versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
-        versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
+        versionCode = if (kleverTest) System.getenv("KLEVER_TEST_CODE").toInt() else tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
+        versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0") + (if (kleverTest) "-" + System.getenv("VITE_KLEVER_BUILD") else "")
     }
+    if (kleverTest) sourceSets.getByName("release").res.srcDir("src/klevertest/res")
     buildTypes {
         getByName("debug") {
             manifestPlaceholders["usesCleartextTraffic"] = "true"

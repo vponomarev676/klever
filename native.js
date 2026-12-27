@@ -4,14 +4,21 @@ import { initUpdater } from './updater.js';
 import { initMobileUpdater } from './mobileupdate.js';
 import { isMini, flushMini } from './mini.js';
 
+// Тестовая сборка (scripts/test-build.ps1) не ищет обновления: иначе она предложила бы поставить обычный Клевер.
+const isTest = import.meta.env?.VITE_KLEVER_TEST === '1';
+if (isTest) {
+  document.querySelector('#appVersionText').closest('.update-settings').querySelectorAll('#checkUpdatesButton, .check-row:has(#autoUpdateInput)').forEach(el => el.remove());
+  document.querySelector('#appVersionText').textContent = `Тестовая сборка ${import.meta.env.VITE_KLEVER_BUILD || ''}, не обновляется`;
+}
+
 // Всё здесь — только для ПК: на телефоне нет кнопок окна, маленького окна и автообновлений
 // (там обновления приходят новым APK).
 if (document.documentElement.dataset.platform === 'desktop') initDesktop();
-else if ('__TAURI_INTERNALS__' in window) initMobileUpdater(); // на телефоне — обновления через APK с GitHub
+else if (!isTest && '__TAURI_INTERNALS__' in window) initMobileUpdater(); // на телефоне — обновления через APK с GitHub
 
 function initDesktop() {
   // Перед установкой обновления app.js немедленно сохраняет заметки (событие klever:flush).
-  if (!isMini) initUpdater({ beforeInstall: () => window.dispatchEvent(new Event('klever:flush')) });
+  if (!isMini && !isTest) initUpdater({ beforeInstall: () => window.dispatchEvent(new Event('klever:flush')) });
 
   const appWindow = getCurrentWindow();
   const showWindowError = error => alertDialog({ title: 'Действие с окном не выполнено', text: String(error) });

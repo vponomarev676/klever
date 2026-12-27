@@ -1,9 +1,14 @@
-// Вкладка «Календарь»: месячная сетка с задачами чек-листов, у которых задан срок, или с расходами.
+// Вкладка «Календарь»: месячная сетка с задачами чек-листов, у которых задан срок.
+// На той же вкладке открывается раздел «Расходы» (см. expensesview.js).
 import { icon } from './icons.js';
-import { CATEGORIES } from './expenses.js';
+import { dayTitle } from './expenses.js';
+import { createExpensesView } from './expensesview.js';
 const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
 const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
-const MAX_PILLS = 2;
+const MAX_PILLS = document.documentElement.dataset.platform === 'mobile' ? 3 : 2; // на телефоне это точки, на ПК — названия
+const MAX_SIDE = 6; // сколько просроченных и ближайших задач показывать в карточке
+// Цвет задачи — по папке её заметки, в порядке папок (переменные --cat-* в design.css)
+const FOLDER_COLORS = ['transport', 'shop', 'food', 'home', 'fun', 'other'];
 
 const dayKey = date => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 const startOfDay = date => { const d = new Date(date); d.setHours(0, 0, 0, 0); return d; };
@@ -15,12 +20,14 @@ function collectTasks(notes) {
   const tasks = [];
   for (const note of notes) {
     box.innerHTML = note.content || '';
-    box.querySelectorAll('[data-task]').forEach(task => {
+    box.querySelectorAll('[data-task]').forEach((task, index) => {
       const due = task.querySelector('[data-task-due]')?.dataset.taskDue;
       const date = due ? new Date(due) : null;
       if (!date || Number.isNaN(date.getTime())) return;
       tasks.push({
         noteId: note.id,
+        folderId: note.folderId,
+        index, // какая по счёту задача в заметке
         noteTitle: note.title || 'Без названия',
         label: task.querySelector('.task-label')?.textContent.trim() || 'Без названия',
         done: task.classList.contains('done'),
@@ -32,68 +39,64 @@ function collectTasks(notes) {
   return tasks.sort((a, b) => a.date - b.date);
 }
 
-const pad2 = n => String(n).padStart(2, '0');
-const isoKey = date => `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
-const money = n => `${(Math.round(n * 100) / 100).toLocaleString('ru-RU', { maximumFractionDigits: 2 })} грн`;
-const moneyShort = n => (n >= 1000 ? `${(n / 1000).toLocaleString('ru-RU', { maximumFractionDigits: n >= 10000 ? 0 : 1 })}к` : String(Math.round(n)));
-
 /**
- * mode: 'tasks' — задачи со сроком, 'expenses' — расходы по дням.
+ * mode: 'tasks' — задачи со сроком, 'expenses' — раздел «Расходы».
  */
-export function createCalendar({ root, getNotes, openTask, getExpenses = () => [], openExpenses = () => {}, openStats = () => {}, getMode = () => 'tasks', setMode = () => {} }) {
+export function createCalendar({ root, getNotes, getFolders = () => [], openTask, toggleTask = () => {}, addTask = () => {}, getExpenses = () => [], openExpenses = () => {}, getBudget = () => 0, setBudget = () => {}, getPeriod = () => 'month', setPeriod = () => {}, getMode = () => 'tasks' }) {
   const today = () => startOfDay(new Date());
   let month = new Date(today().getFullYear(), today().getMonth(), 1);
   let selected = today();
 
   root.innerHTML = `
-    <div class="calendar-main">
+    <div class="calendar-page">
       <div class="calendar-head">
-        <div class="calendar-head-left">
-          <h2 class="calendar-title" data-cal-title></h2>
-          <div class="calendar-mode" role="tablist" aria-label="Что показывать">
-            <button type="button" role="tab" data-cal-mode="tasks">Задачи</button>
-            <button type="button" role="tab" data-cal-mode="expenses">Расходы</button>
-          </div>
-        </div>
+        <h2 class="calendar-title" data-cal-title></h2>
         <div class="calendar-nav">
-          <button class="toolbar-button" type="button" data-cal-today>Сегодня</button>
           <button class="calendar-arrow" type="button" data-cal-prev title="Предыдущий месяц" aria-label="Предыдущий месяц">${icon('left')}</button>
           <button class="calendar-arrow" type="button" data-cal-next title="Следующий месяц" aria-label="Следующий месяц">${icon('right')}</button>
+          <button class="toolbar-button" type="button" data-cal-today>Сегодня</button>
         </div>
       </div>
-      <div class="calendar-weekdays">${WEEKDAYS.map(d => `<span>${d}</span>`).join('')}</div>
-      <div class="calendar-grid" data-cal-grid></div>
+      <div class="calendar-body">
+        <div class="calendar-main">
+          <div class="calendar-weekdays">${WEEKDAYS.map(d => `<span>${d}</span>`).join('')}</div>
+          <div class="calendar-grid" data-cal-grid></div>
+        </div>
+        <aside class="calendar-agenda" data-cal-agenda></aside>
+      </div>
     </div>
-    <aside class="calendar-agenda">
-      <span class="dialog-kicker" data-cal-kicker>ЗАДАЧИ НА ДЕНЬ</span>
-      <h3 class="agenda-title" data-cal-agenda-title></h3>
-      <div class="agenda-list" data-cal-agenda></div>
-    </aside>`;
+    <div class="money" data-cal-money></div>`;
 
   const titleEl = root.querySelector('[data-cal-title]');
   const gridEl = root.querySelector('[data-cal-grid]');
-  const agendaTitleEl = root.querySelector('[data-cal-agenda-title]');
   const agendaEl = root.querySelector('[data-cal-agenda]');
+  const expensesView = createExpensesView({ root: root.querySelector('[data-cal-money]'), getExpenses, openDay: openExpenses, getBudget, setBudget, getPeriod, setPeriod });
 
   function render() {
     const mode = getMode() === 'expenses' ? 'expenses' : 'tasks';
+    if (root.dataset.mode !== mode) root.scrollTop = 0; // у разделов общая прокрутка
     root.dataset.mode = mode;
-    root.querySelectorAll('[data-cal-mode]').forEach(b => { const on = b.dataset.calMode === mode; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); });
-    if (mode === 'expenses') return renderExpenses();
-    root.querySelector('[data-cal-kicker]').textContent = 'ЗАДАЧИ НА ДЕНЬ';
+    if (mode === 'expenses') return expensesView.render();
     const tasks = collectTasks(getNotes());
     const byDay = new Map();
     tasks.forEach(task => { const key = dayKey(task.date); if (!byDay.has(key)) byDay.set(key, []); byDay.get(key).push(task); });
     const now = Date.now();
+    const folders = getFolders();
+    const folderOf = task => folders.findIndex(f => f.id === task.folderId);
+    const colorOf = task => `var(--cat-${FOLDER_COLORS[Math.max(0, folderOf(task)) % FOLDER_COLORS.length]})`;
+    const stateOf = task => (task.done ? 'done' : task.date.getTime() < now ? 'overdue' : '');
     const todayKey = dayKey(today());
     const selectedKey = dayKey(selected);
 
     titleEl.textContent = `${MONTHS[month.getMonth()]} ${month.getFullYear()}`;
-    // Сетка всегда начинается с понедельника и занимает 6 недель, чтобы высота не прыгала.
+    // Сетка начинается с понедельника; недели целиком из чужого месяца не показываем.
     const first = new Date(month);
     first.setDate(1 - ((month.getDay() + 6) % 7));
+    const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+    const weeks = Math.ceil(((month.getDay() + 6) % 7 + daysInMonth) / 7);
+    gridEl.style.setProperty('--weeks', weeks);
     let cells = '';
-    for (let i = 0; i < 42; i++) {
+    for (let i = 0; i < weeks * 7; i++) {
       const day = new Date(first.getFullYear(), first.getMonth(), first.getDate() + i);
       const key = dayKey(day);
       const dayTasks = byDay.get(key) || [];
@@ -102,84 +105,54 @@ export function createCalendar({ root, getNotes, openTask, getExpenses = () => [
       if (key === todayKey) classes.push('today');
       if (key === selectedKey) classes.push('selected');
       if (day.getDay() === 0 || day.getDay() === 6) classes.push('weekend');
-      const pills = dayTasks.slice(0, MAX_PILLS).map(task => {
-        const state = task.done ? 'done' : task.date.getTime() < now ? 'overdue' : '';
-        return `<span class="calendar-pill ${state}">${escapeHtml(task.label)}</span>`;
-      }).join('');
+      const pills = dayTasks.slice(0, MAX_PILLS).map(task => `<span class="calendar-pill ${stateOf(task)}" style="--tag:${colorOf(task)}">${escapeHtml(task.label)}</span>`).join('');
       const more = dayTasks.length > MAX_PILLS ? `<span class="calendar-more">ещё ${dayTasks.length - MAX_PILLS}</span>` : '';
       const label = `${day.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}${dayTasks.length ? `, задач: ${dayTasks.length}` : ''}`;
-      cells += `<button type="button" class="${classes.join(' ')}" data-day="${day.getFullYear()}-${day.getMonth()}-${day.getDate()}" aria-label="${label}"><span class="calendar-num">${day.getDate()}</span>${pills}${more}</button>`;
+      cells += `<button type="button" class="${classes.join(' ')}" data-day="${day.getFullYear()}-${day.getMonth()}-${day.getDate()}" aria-label="${label}"><span class="calendar-num">${day.getDate()}</span>${dayTasks.length ? `<span class="calendar-tasks">${pills}${more}</span>` : ''}</button>`;
     }
     gridEl.innerHTML = cells;
 
-    const isToday = selectedKey === todayKey;
-    const dateText = selected.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
-    agendaTitleEl.textContent = isToday ? `Сегодня, ${dateText.split(', ')[1] || dateText}` : dateText[0].toUpperCase() + dateText.slice(1);
+    // Карточка дня: его задачи, ниже — просроченное и ближайшее из остальных дней
     const selectedTasks = byDay.get(selectedKey) || [];
-    agendaEl.innerHTML = selectedTasks.length
-      ? selectedTasks.map((task, index) => {
-          const state = task.done ? 'done' : task.date.getTime() < now ? 'overdue' : '';
-          return `<button type="button" class="agenda-item ${state}" data-agenda="${index}">
-            <span class="agenda-time">${timeText(task.date)}</span>
-            <span class="agenda-body"><span class="agenda-label">${escapeHtml(task.label)}</span><span class="agenda-note">${escapeHtml(task.noteTitle)}</span></span>
-          </button>`;
-        }).join('')
-      : '<p class="agenda-empty">На этот день задач нет.<br>Добавьте срок задаче в заметке — нажмите значок календаря рядом с ней.</p>';
+    const others = tasks.filter(task => !task.done && dayKey(task.date) !== selectedKey);
+    const overdue = others.filter(task => task.date.getTime() < now).reverse();
+    const upcoming = others.filter(task => task.date.getTime() >= now);
+    const shown = [];
+    const row = (task, when) => {
+      const id = shown.push(task) - 1;
+      const folder = folders[folderOf(task)]?.name;
+      return `<div class="day-task ${stateOf(task)}" style="--tag:${colorOf(task)}">
+        <button type="button" class="day-check" data-check="${id}" role="checkbox" aria-checked="${task.done}" aria-label="Готово: ${escapeHtml(task.label).replace(/"/g, '&quot;')}">${task.done ? icon('check', 14) : ''}</button>
+        <button type="button" class="day-open" data-agenda="${id}" title="Открыть заметку">
+          <span class="agenda-body"><span class="agenda-label">${escapeHtml(task.label)}</span><span class="agenda-note">${escapeHtml(task.noteTitle)}${folder ? ` · ${escapeHtml(folder)}` : ''}</span></span>
+          <span class="agenda-time">${when}</span>
+        </button>
+      </div>`;
+    };
+    const shortDate = date => date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', ...(date.getFullYear() !== today().getFullYear() && { year: '2-digit' }) });
+    const section = (title, count, body) => `<section class="agenda-group"><h3><span>${title}</span>${count ? `<small>${count}</small>` : ''}</h3>${body}</section>`;
+    const group = (title, list) => (list.length
+      ? section(title, list.length > MAX_SIDE ? `${MAX_SIDE} из ${list.length}` : list.length, list.slice(0, MAX_SIDE).map(task => row(task, shortDate(task.date))).join(''))
+      : '');
+    const done = selectedTasks.filter(task => task.done).length;
+    const progress = selectedTasks.length ? `<div class="day-progress"><span style="width:${(done / selectedTasks.length * 100).toFixed(1)}%"></span></div>` : '';
+    const empty = tasks.length ? 'На этот день задач нет' : 'Нажмите «+», чтобы добавить задачу. Здесь же появятся задачи со сроком из заметок.';
+    agendaEl.innerHTML = `<div class="day-head"><div><h3>${dayTitle(selected)}</h3>${selectedTasks.length ? `<small>Готово ${done} из ${selectedTasks.length}</small>` : ''}</div>
+        <button type="button" class="day-add" data-day-add title="Добавить задачу" aria-label="Добавить задачу на этот день">${icon('plus')}</button></div>${progress}`
+      + (selectedTasks.map(task => row(task, timeText(task.date))).join('') || `<p class="agenda-empty">${empty}</p>`)
+      + group('Просрочено', overdue) + group('Ближайшие', upcoming);
     agendaEl.onclick = event => {
+      if (event.target.closest('[data-day-add]')) return addTask(selected);
+      const check = event.target.closest('[data-check]');
+      if (check) {
+        toggleTask(shown[Number(check.dataset.check)]);
+        agendaEl.querySelector(`[data-check="${check.dataset.check}"]`)?.focus({ preventScroll: true });
+        return;
+      }
       const item = event.target.closest('[data-agenda]');
-      if (item) openTask(selectedTasks[Number(item.dataset.agenda)]);
+      if (item) openTask(shown[Number(item.dataset.agenda)]);
     };
   }
-
-  // ---- Режим «Расходы»: в клетках — сумма за день, справа — список трат выбранного дня ----
-  function gridStart() { const first = new Date(month); first.setDate(1 - ((month.getDay() + 6) % 7)); return first; }
-  function renderExpenses() {
-    const list = getExpenses();
-    const byDay = new Map();
-    for (const e of list) byDay.set(e.date, (byDay.get(e.date) || 0) + (Number(e.amount) || 0));
-    const todayKey = dayKey(today());
-    const selectedKey = dayKey(selected);
-    const prefix = `${month.getFullYear()}-${pad2(month.getMonth() + 1)}-`;
-    const monthSum = list.filter(e => e.date?.startsWith(prefix)).reduce((s, e) => s + (Number(e.amount) || 0), 0);
-    titleEl.innerHTML = `${MONTHS[month.getMonth()]} ${month.getFullYear()}<span class="calendar-month-sum">${monthSum ? `за месяц ${money(monthSum)}` : 'расходов нет'}</span>`;
-    const first = gridStart();
-    const max = Math.max(1, ...[...byDay.entries()].filter(([k]) => k.startsWith(prefix)).map(([, v]) => v));
-    let cells = '';
-    for (let i = 0; i < 42; i++) {
-      const day = new Date(first.getFullYear(), first.getMonth(), first.getDate() + i);
-      const key = dayKey(day);
-      const sum = byDay.get(isoKey(day)) || 0;
-      const classes = ['calendar-day'];
-      if (day.getMonth() !== month.getMonth()) classes.push('outside');
-      if (key === todayKey) classes.push('today');
-      if (key === selectedKey) classes.push('selected');
-      if (day.getDay() === 0 || day.getDay() === 6) classes.push('weekend');
-      if (sum) classes.push('has-expense');
-      // Чем больше потратили, тем насыщеннее зелёный фон клетки
-      const level = sum ? Math.max(.12, Math.min(1, sum / max)) : 0;
-      cells += `<button type="button" class="${classes.join(' ')}" style="--spend:${level.toFixed(2)}" data-day="${day.getFullYear()}-${day.getMonth()}-${day.getDate()}" aria-label="${day.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}${sum ? `, потрачено ${money(sum)}` : ''}"><span class="calendar-num">${day.getDate()}</span>${sum ? `<span class="calendar-pill expense"><span class="pill-full">${money(sum)}</span><span class="pill-short">${moneyShort(sum)}</span></span>` : ''}</button>`;
-    }
-    gridEl.innerHTML = cells;
-
-    root.querySelector('[data-cal-kicker]').textContent = 'РАСХОДЫ ЗА ДЕНЬ';
-    const isToday = selectedKey === todayKey;
-    const dateText = selected.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
-    agendaTitleEl.textContent = isToday ? `Сегодня, ${dateText.split(', ')[1] || dateText}` : dateText[0].toUpperCase() + dateText.slice(1);
-    const items = list.filter(e => e.date === isoKey(selected)).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-    const total = items.reduce((s, e) => s + (Number(e.amount) || 0), 0);
-    agendaEl.innerHTML = `${items.length ? `
-        <div class="agenda-expense-total"><span>Итого</span><b>${money(total)}</b></div>
-        ${items.map(e => { const c = CATEGORIES.find(x => x.id === e.category) || CATEGORIES.at(-1); return `<div class="agenda-item expense"><span class="agenda-icon">${c.icon}</span><span class="agenda-body"><span class="agenda-label">${escapeHtml(e.title || c.label)}</span><span class="agenda-note">${escapeHtml(c.label)}</span></span><b class="agenda-amount">${money(Number(e.amount) || 0)}</b></div>`; }).join('')}`
-      : '<p class="agenda-empty">В этот день расходов нет.</p>'}
-      <button type="button" class="agenda-add-expense" data-cal-add-expense>${icon('plus')} ${items.length ? 'Изменить расходы дня' : 'Добавить расход'}</button>
-      <button type="button" class="expense-stats-link" data-cal-stats>${icon('chart')} Статистика и бюджет за месяц</button>`;
-    agendaEl.onclick = event => {
-      if (event.target.closest('[data-cal-add-expense]')) openExpenses(isoKey(selected));
-      if (event.target.closest('[data-cal-stats]')) openStats(month);
-    };
-  }
-
-  root.querySelectorAll('[data-cal-mode]').forEach(b => b.onclick = () => { setMode(b.dataset.calMode); render(); });
 
   gridEl.addEventListener('click', event => {
     const cell = event.target.closest('[data-day]');
@@ -188,10 +161,13 @@ export function createCalendar({ root, getNotes, openTask, getExpenses = () => [
     selected = new Date(y, m, d);
     if (m !== month.getMonth()) month = new Date(y, m, 1);
     render();
+    gridEl.querySelector('.selected')?.focus({ preventScroll: true });
   });
   root.querySelector('[data-cal-prev]').onclick = () => { month = new Date(month.getFullYear(), month.getMonth() - 1, 1); render(); };
   root.querySelector('[data-cal-next]').onclick = () => { month = new Date(month.getFullYear(), month.getMonth() + 1, 1); render(); };
-  root.querySelector('[data-cal-today]').onclick = () => { selected = today(); month = new Date(selected.getFullYear(), selected.getMonth(), 1); render(); };
+  root.querySelector('[data-cal-today]').onclick = () => showDay(today());
 
-  return { render };
+  const showDay = date => { selected = startOfDay(date); month = new Date(selected.getFullYear(), selected.getMonth(), 1); render(); };
+
+  return { render, showDay, showExpenses: expensesView.showMonth };
 }
